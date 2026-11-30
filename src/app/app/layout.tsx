@@ -1,0 +1,31 @@
+import { Suspense } from "react";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { AppShell } from "@/components/layout/app-shell";
+import { SetupRequired } from "@/components/setup-required";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getAuth } from "@/lib/auth";
+
+export const instant = false;
+
+export default function ProductLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<Skeleton className="m-6 h-40 w-[calc(100%-3rem)]" />}>
+      <Gate>{children}</Gate>
+    </Suspense>
+  );
+}
+
+async function Gate({ children }: { children: React.ReactNode }) {
+  const current = getAuth();
+  if (!current) {
+    return <SetupRequired title="Sign-in needs a database" />;
+  }
+
+  const session = await current.api.getSession({ headers: await headers() });
+  if (!session) {
+    redirect("/sign-in");
+  }
+
+  return <AppShell>{children}</AppShell>;
+}

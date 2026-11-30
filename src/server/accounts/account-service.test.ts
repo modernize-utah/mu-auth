@@ -1,0 +1,139 @@
+import { createAccountService, type AccountRecord, type AccountRepository } from "@/server/accounts/account-service";
+import { AccountAccessError } from "@/server/accounts/errors";
+import { TenantScopeError } from "@/server/tenancy/errors";
+
+function memoryRepository() {
+  const accounts = new Map<string, AccountRecord & { ownerUserId: string }>();
+  const repository: AccountRepository = {
+    async create(input) {
+      accounts.set(input.id, {
+        id: input.id,
+        slug: input.slug,
+        title: input.title,
+        description: input.description,
+        imageUrl: input.imageUrl,
+        clientId: input.clientId,
+        clientSecretHash: input.clientSecretHash,
+        providers: input.providers,
+        domains: [],
+        callbacks: [],
+        allowlist: [],
+        role: "owner",
+        ownerUserId: input.ownerUserId,
+      });
+    },
+    async findForMember(accountId, userId) {
+      const account = accounts.get(accountId);
+      if (!account || account.ownerUserId !== userId) {
+        return null;
+      }
+      return account;
+    },
+    async listForUser(userId) {
+      return [...accounts.values()]
+        .filter((account) => account.ownerUserId === userId)
+        .map(({ ownerUserId: _owner, clientSecretHash, ...account }) => ({
+          ...account,
+          hasClientSecret: Boolean(clientSecretHash),
+        }));
+    },
+    async replaceConfig(accountId, input) {
+      const account = accounts.get(accountId);
+      if (!account) {
+        return;
+      }
+      accounts.set(accountId, {
+        ...account,
+        title: input.title,
+        description: input.description,
+        imageUrl: input.imageUrl,
+        providers: input.providers,
+        domains: input.domains,
+        callbacks: input.callbacks,
+        allowlist: input.allowlist,
+        clientSecretHash:
+          input.clientSecretHash === undefined ? account.clientSecretHash : input.clientSecretHash,
+      });
+    },
+  };
+  return { accounts, repository };
+}
+
+describe("account service", () => {
+  it("creates an account the user owns and returns the client secret once", async () => {
+    const { accounts, repository } = memoryRepository();
+    const service = createAccountService(repository, () => ({
+      id: "tenant_clockedin",
+      clientId: "muc_clockedinclientid1",
+      clientSecret: "mus_secret_value_once",
+    }));
+    const created = await service.create("user_owner1", {
+      title: "Clocked In",
+      slug: "clocked-in",
+      description: "Time tracking",
+    });
+    expect(created.clientSecret).toBe("mus_secret_value_once");
+    expect(created.role).toBe("owner");
+    expect(created.providers).toEqual(["username-password", "email-password", "otp", "magic-link"]);
+    expect(accounts.get("tenant_clockedin")?.clientSecretHash).not.toBe("mus_secret_value_once");
+    expect(await service.get("user_other99", "tenant_clockedin")).toBeNull();
+  });
+
+  it("rejects a member update and a row that belongs to another account", async () => {
+    const repository: AccountRepository = {
+      async create() {
+        throw new Error("unused");
+      },
+      async listForUser() {
+        return [];
+      },
+      async replaceConfig() {
+        throw new Error("should not write");
+      },
+      async findForMember(accountId) {
+        if (accountId === "tenant_member1") {
+          return {
+            id: "tenant_member1",
+            slug: "member",
+            title: "Member",
+            description: "",
+            imageUrl: null,
+            clientId: "muc_memberclientid1234",
+            clientSecretHash: null,
+            providers: ["email-password"],
+            domains: [],
+            callbacks: [],
+            allowlist: [],
+            role: "member",
+          };
+        }
+        return {
+          id: "tenant_otheracc",
+          slug: "other",
+          title: "Other",
+          description: "",
+          imageUrl: null,
+          clientId: "muc_otherclientid12345",
+          clientSecretHash: null,
+          providers: ["email-password"],
+          domains: [],
+          callbacks: [],
+          allowlist: [],
+          role: "owner",
+        };
+      },
+    };
+    const service = createAccountService(repository);
+    await expect(
+      service.update("user_member1", "tenant_member1", {
+        title: "Changed",
+        description: "",
+        providers: ["email-password"],
+        domains: [],
+        callbacks: [],
+        allowlist: [],
+      }),
+    ).rejects.toBeInstanceOf(AccountAccessError);
+    await expect(service.get("user_owner1", "tenant_requested")).rejects.toBeInstanceOf(TenantScopeError);
+  });
+});
