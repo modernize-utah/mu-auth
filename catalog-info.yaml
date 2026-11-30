@@ -1,0 +1,18 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mu-auth
+  description: Shared sign-in for Modernize Utah applications.
+  annotations:
+    github.com/project-slug: modernize-utah/mu-auth
+    backstage.io/techdocs-ref: dir:.
+  links:
+    - title: Portal
+      url: https://mu-auth.org
+    - title: GitHub
+      url: https://github.com/modernize-utah/mu-auth
+      icon: github
+spec:
+  type: website
+  lifecycle: production
+  owner: modernize-utah
