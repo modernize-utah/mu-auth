@@ -100,6 +100,12 @@ function buildAuth() {
   return betterAuth({
     appName: "Modernize Utah",
     baseURL,
+    trustedOrigins: [
+      baseURL,
+      "https://mu-auth.org",
+      "https://www.mu-auth.org",
+      "https://mu-auth.vercel.app",
+    ].filter((origin): origin is string => Boolean(origin)),
     secret: authSecret(),
     database: prismaAdapter(lazyPrisma(), { provider: "postgresql" }),
     rateLimit: {
