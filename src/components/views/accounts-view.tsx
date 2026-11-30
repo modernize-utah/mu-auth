@@ -1,20 +1,22 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAccounts, useCreateAccount } from "@/hooks/use-accounts";
+import { rememberClientSecret } from "@/lib/client-secret";
 
 export function AccountsView() {
   const accounts = useAccounts();
   const create = useCreateAccount();
+  const router = useRouter();
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
-  const [secret, setSecret] = useState<string | null>(null);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
@@ -53,22 +55,25 @@ export function AccountsView() {
       <Card>
         <CardHeader>
           <CardTitle>Create an account</CardTitle>
-          <CardDescription>You become the owner. The client secret is shown once.</CardDescription>
+          <CardDescription>You become the owner. The client secret opens in a dialog on the account page.</CardDescription>
         </CardHeader>
         <CardContent>
           <form
             className="flex flex-col gap-3"
             onSubmit={(event) => {
               event.preventDefault();
-              setSecret(null);
               create.mutate(
                 { title, slug, description },
                 {
                   onSuccess: (result) => {
-                    setSecret(result.account.clientSecret ?? null);
+                    const issued = result.account.clientSecret;
+                    if (issued) {
+                      rememberClientSecret(result.account.id, issued);
+                    }
                     setTitle("");
                     setSlug("");
                     setDescription("");
+                    router.push(`/app/accounts/${result.account.id}`);
                   },
                 },
               );
@@ -95,11 +100,6 @@ export function AccountsView() {
               Create account
             </Button>
           </form>
-          {secret ? (
-            <p role="status" className="mt-4 text-sm">
-              Client secret: <span className="font-mono">{secret}</span>
-            </p>
-          ) : null}
         </CardContent>
       </Card>
     </div>

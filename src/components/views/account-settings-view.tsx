@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AUTHENTICATORS, AUTHENTICATOR_LABELS, type Authenticator } from "@/lib/providers";
+import { ClientCredentialsDialog } from "@/components/client-credentials-dialog";
+import { CopyField } from "@/components/copy-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAccount, useUpdateAccount } from "@/hooks/use-accounts";
+import { forgetClientSecret, readClientSecret, rememberClientSecret } from "@/lib/client-secret";
+import { AUTHENTICATORS, AUTHENTICATOR_LABELS, type Authenticator } from "@/lib/providers";
 
 function lines(value: string) {
   return value
@@ -18,7 +21,8 @@ function lines(value: string) {
 
 export function AccountSettingsView({ accountId }: { accountId: string }) {
   const account = useAccount(accountId);
-  const update = useUpdateAccount(accountId);
+  const save = useUpdateAccount(accountId);
+  const rotate = useUpdateAccount(accountId);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
@@ -29,6 +33,10 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
   const [secret, setSecret] = useState<string | null>(null);
   const current = account.data?.account;
   const canEdit = current?.role === "owner" || current?.role === "admin";
+
+  useEffect(() => {
+    setSecret(readClientSecret(accountId));
+  }, [accountId]);
 
   useEffect(() => {
     if (!current) {
@@ -57,17 +65,36 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
     return <p>Account not found.</p>;
   }
 
-  function payload(rotateSecret = false) {
-    return {
-      title,
-      description,
-      imageUrl: imageUrl || null,
-      providers,
-      domains: lines(domains),
-      callbacks: lines(callbacks),
-      allowlist: lines(allowlist),
-      rotateSecret,
-    };
+  function hideSecret() {
+    forgetClientSecret(accountId);
+    setSecret(null);
+  }
+
+  function rotateSecret() {
+    if (!current) {
+      return;
+    }
+    rotate.mutate(
+      {
+        title: current.title,
+        description: current.description,
+        imageUrl: current.imageUrl,
+        providers: current.providers,
+        domains: current.domains,
+        callbacks: current.callbacks,
+        allowlist: current.allowlist,
+        rotateSecret: true,
+      },
+      {
+        onSuccess: (result) => {
+          const issued = result.account.clientSecret ?? null;
+          setSecret(issued);
+          if (issued) {
+            rememberClientSecret(accountId, issued);
+          }
+        },
+      },
+    );
   }
 
   return (
@@ -75,10 +102,52 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">{current.title}</h1>
         <p className="text-sm text-muted-foreground">
-          People see this title, description, and image when they sign in. Client id{" "}
-          <span className="font-mono">{current.clientId}</span>
+          People see this title, description, and image when they sign in.
         </p>
       </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Credentials</CardTitle>
+          <CardDescription>
+            The client id identifies this application. Creating the account or rotating the secret opens the client
+            secret once.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <CopyField id="client-id" label="Client ID" value={current.clientId} />
+          <ClientCredentialsDialog
+            open={secret !== null}
+            clientId={current.clientId}
+            clientSecret={secret ?? ""}
+            projectId={current.slug}
+            redirectUris={current.callbacks}
+            domains={current.domains}
+            onClose={hideSecret}
+          />
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <p className="text-sm font-medium">Client secret</p>
+              <p className="text-sm text-muted-foreground">
+                {current.hasClientSecret
+                  ? "A client secret is stored as a hash. It is shown in a dialog when it is issued, and closing that dialog removes the only readable copy."
+                  : "This application has no client secret. Issue one to use it as a confidential client."}
+              </p>
+            </div>
+            {canEdit ? (
+              <Button type="button" variant="outline" className="w-fit" disabled={rotate.isPending} onClick={rotateSecret}>
+                {current.hasClientSecret ? "Rotate client secret" : "Issue client secret"}
+              </Button>
+            ) : (
+              <p className="text-sm text-muted-foreground">Only an owner or admin can issue a new client secret.</p>
+            )}
+          </div>
+          {rotate.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {rotate.error.message}
+            </p>
+          ) : null}
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Application</CardTitle>
@@ -91,9 +160,14 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
             className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
-              setSecret(null);
-              update.mutate(payload(false), {
-                onSuccess: (result) => setSecret(result.account.clientSecret ?? null),
+              save.mutate({
+                title,
+                description,
+                imageUrl: imageUrl || null,
+                providers,
+                domains: lines(domains),
+                callbacks: lines(callbacks),
+                allowlist: lines(allowlist),
               });
             }}
           >
@@ -140,33 +214,15 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
               <Label htmlFor="config-allowlist">Email allowlist</Label>
               <Textarea id="config-allowlist" disabled={!canEdit} value={allowlist} onChange={(event) => setAllowlist(event.target.value)} placeholder="Leave empty to allow any email" />
             </div>
-            {update.isError ? (
+            {save.isError ? (
               <p role="alert" className="text-sm text-destructive">
-                {update.error.message}
-              </p>
-            ) : null}
-            {secret ? (
-              <p role="status" className="text-sm">
-                New client secret: <span className="font-mono">{secret}</span>
+                {save.error.message}
               </p>
             ) : null}
             {canEdit ? (
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={update.isPending}>
+                <Button type="submit" disabled={save.isPending}>
                   Save
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={update.isPending}
-                  onClick={() => {
-                    setSecret(null);
-                    update.mutate(payload(true), {
-                      onSuccess: (result) => setSecret(result.account.clientSecret ?? null),
-                    });
-                  }}
-                >
-                  Rotate client secret
                 </Button>
               </div>
             ) : (
