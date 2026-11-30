@@ -1,24 +1,23 @@
-import { neonConfig } from "@neondatabase/serverless";
-import { PrismaNeon } from "@prisma/adapter-neon";
-import ws from "ws";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
-
-neonConfig.webSocketConstructor = ws;
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
+function connectionString() {
+  return process.env.DATABASE_URL_POOLED || process.env.DATABASE_URL;
+}
+
 export function hasDatabase(): boolean {
-  return Boolean(process.env.DATABASE_URL);
+  return Boolean(connectionString());
 }
 
 export function getPrisma(): PrismaClient {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
+  const url = connectionString();
+  if (!url) {
     throw new Error("DATABASE_URL is not set");
   }
   if (!globalForPrisma.prisma) {
-    const adapter = new PrismaNeon({ connectionString });
-    globalForPrisma.prisma = new PrismaClient({ adapter });
+    globalForPrisma.prisma = new PrismaClient({ adapter: new PrismaPg(url) });
   }
   return globalForPrisma.prisma;
 }

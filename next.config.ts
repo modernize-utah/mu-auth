@@ -4,12 +4,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
-  serverExternalPackages: [
-    "@prisma/adapter-neon",
-    "@neondatabase/serverless",
-    "@modelcontextprotocol/server",
-    "ws",
-  ],
+  serverExternalPackages: ["@prisma/adapter-pg", "pg", "@modelcontextprotocol/server"],
   turbopack: {
     root: path.join(__dirname),
     rules: {

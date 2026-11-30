@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { getAuth } from "@/lib/auth";
 import { validateAuthorizeRequest } from "@/server/oauth/oauth-rules";
 import { findPublicClient } from "@/server/oauth/oauth-repository";
@@ -16,6 +17,7 @@ async function AuthorizeGate({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await connection();
   const params = await searchParams;
   const fields = {
     responseType: first(params.response_type) ?? "",

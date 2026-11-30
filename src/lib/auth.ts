@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { passkey } from "@better-auth/passkey";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
@@ -162,7 +161,7 @@ function buildAuth() {
       magicLink({
         storeToken: "hashed",
         sendMagicLink: async ({ email, url }) => {
-          sendAuthEmail({
+          await sendAuthEmail({
             to: email,
             subject: "Your sign-in link",
             text: `Open this link to sign in. It expires in 5 minutes.\n\n${url}`,
@@ -178,7 +177,7 @@ function buildAuth() {
               : type === "forget-password"
                 ? "Your password reset code"
                 : "Your verification code";
-          sendAuthEmail({
+          await sendAuthEmail({
             to: email,
             subject,
             text: `Your code is ${otp}. It expires in 5 minutes.`,
@@ -199,7 +198,6 @@ function buildAuth() {
           },
         },
       }),
-      passkey(),
       ...(instagram ? [instagram] : []),
       nextCookies(),
     ],

@@ -15,11 +15,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Web app template",
-    template: "%s · Web app template",
+    default: "Modernize Utah",
+    template: "%s · Modernize Utah",
   },
-  description:
-    "Multi-tenant Next.js starter with server-rendered public pages and a client-rendered signed-in app.",
+  description: "Shared sign-in for Modernize Utah applications.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

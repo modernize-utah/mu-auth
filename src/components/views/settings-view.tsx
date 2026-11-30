@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useBrand, useSaveBrand } from "@/hooks/use-brand";
 import { meetsTextContrast, type TenantBrand } from "@/lib/brand";
-import { PasskeyCard } from "@/components/auth/passkey-card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,7 +53,6 @@ function BrandForm({ initial, loadError }: { initial: TenantBrand; loadError: st
           Tenant colors replace the primary tokens in light and dark mode.
         </p>
       </div>
-      <PasskeyCard />
       {loadError ? (
         <Alert variant="destructive">
           <AlertTitle>Branding could not be loaded</AlertTitle>

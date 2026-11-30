@@ -1,14 +1,14 @@
-# Web app template
+# Modernize Utah authentication portal
 
-A starter for multi-tenant web apps on Vercel.
+Shared sign-in for Modernize Utah applications. People create one identity here. Each application is an account with its own providers, approved domains, callback URLs, and sessions.
 
-Public pages render on the server. Signed-in pages load their data in the browser. External clients use a Hono API or the MCP server, with an API key or a JWT. Postgres row-level security is forced on every tenant table.
+Applications sign users in with the OAuth 2.1 authorization-code flow. PKCE S256 is required. Access tokens and ID tokens are HS256 JWTs. Refresh tokens rotate, and reuse revokes that session.
 
 ## Start here
 
-1. Read [docs/setup.md](docs/setup.md) and copy `.env.example` to `.env.local`.
-2. Read [docs/development-rules.md](docs/development-rules.md) before adding a feature.
-3. Build through the layers in [docs/layers.md](docs/layers.md).
+1. Copy `.env.example` to `.env.local` and fill in Postgres, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL`.
+2. Apply migrations with `npm run db:migrate`.
+3. Run the app with `npm run dev`.
 
 ```bash
 npm install
@@ -16,15 +16,15 @@ npm test
 npm run dev
 ```
 
-The app runs without credentials. Public pages render, and sign-in explains which values are still missing. Accounts, the database, and file upload start working after the services in the setup guide are connected.
+The public home page explains the portal and links to sign-in. Signed-in pages are Accounts, Directory, Sessions, and Profile.
 
 ## Stack
 
-- Next.js App Router on Vercel, with Cache Components
-- React Query and Zustand
-- Hono at `/api/v1` and an MCP server at `/mcp`
-- Neon Postgres, Prisma, and forced row-level security
-- Vercel Blob for private tenant files
-- Tailwind CSS, shadcn/ui, and Lucide
-- Accounts in Postgres for Google, email and password, magic link, email code, and passkeys
+- Next.js App Router on Vercel
+- Prisma Postgres and forced row-level security
+- Better Auth for the portal identity
+- Vercel Blob for private files
+- Tailwind CSS and shadcn/ui
 - Jest and Playwright
+
+The authentication contract is in [docs/authentication.md](docs/authentication.md). The remaining portal checklist is in [docs/plan.md](docs/plan.md).

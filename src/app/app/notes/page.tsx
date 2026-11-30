@@ -1,9 +1,5 @@
-import type { Metadata } from "next";
-import { NotesView } from "@/components/views/notes-view";
-
-export const metadata: Metadata = { title: "Notes" };
-export const instant = false;
+import { redirect } from "next/navigation";
 
 export default function NotesPage() {
-  return <NotesView />;
+  redirect("/app");
 }

@@ -3,13 +3,38 @@ import { NextResponse } from "next/server";
 import { getAuth } from "@/lib/auth";
 import { isAuthenticator } from "@/lib/providers";
 import { authorizationRedirect, validateAuthorizeRequest } from "@/server/oauth/oauth-rules";
+import { getPrisma } from "@/server/db/client";
 import { getOauthService } from "@/server/oauth/runtime";
 
-function signInRedirect(requestUrl: string, fields: Record<string, string>) {
+function signInRedirect(
+  requestUrl: string,
+  fields: {
+    responseType: string;
+    clientId: string;
+    redirectUri: string;
+    codeChallenge: string;
+    codeChallengeMethod: string;
+    state: string;
+    scope: string;
+    nonce: string;
+  },
+) {
+  const authorize = new URLSearchParams({
+    response_type: fields.responseType,
+    client_id: fields.clientId,
+    redirect_uri: fields.redirectUri,
+    code_challenge: fields.codeChallenge,
+    code_challenge_method: fields.codeChallengeMethod,
+    state: fields.state,
+    scope: fields.scope,
+  });
+  if (fields.nonce) {
+    authorize.set("nonce", fields.nonce);
+  }
   const signIn = new URL("/sign-in", requestUrl);
   signIn.searchParams.set("client_id", fields.clientId);
-  signIn.searchParams.set("return_to", `/oauth/authorize?${new URLSearchParams(fields).toString()}`);
-  return NextResponse.redirect(signIn);
+  signIn.searchParams.set("return_to", `/oauth/authorize?${authorize.toString()}`);
+  return NextResponse.redirect(signIn, 303);
 }
 
 export async function POST(request: Request) {
@@ -37,7 +62,14 @@ export async function POST(request: Request) {
   if (!session) {
     return signInRedirect(request.url, fields);
   }
-  const authenticator = session.session.authenticator;
+  let authenticator = session.session.authenticator;
+  if (typeof authenticator !== "string" || !isAuthenticator(authenticator)) {
+    const row = await getPrisma().session.findFirst({
+      where: { id: session.session.id, userId: session.user.id },
+      select: { authenticator: true },
+    });
+    authenticator = row?.authenticator ?? undefined;
+  }
   if (typeof authenticator !== "string" || !isAuthenticator(authenticator)) {
     return signInRedirect(request.url, fields);
   }
@@ -58,6 +90,7 @@ export async function POST(request: Request) {
           error_description: result.description,
           state: validated.value.state,
         }),
+        303,
       );
     }
     return NextResponse.json(
@@ -65,5 +98,5 @@ export async function POST(request: Request) {
       { status: result.status },
     );
   }
-  return NextResponse.redirect(result.redirectTo);
+  return NextResponse.redirect(result.redirectTo, 303);
 }
