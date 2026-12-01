@@ -175,6 +175,7 @@ export function createAccountService(
         title: string;
         description: string;
         imageUrl?: string | null;
+        resolveImageUrl?: (accountId: string) => Promise<string>;
         providers: string[];
         domains: string[];
         callbacks: string[];
@@ -194,7 +195,9 @@ export function createAccountService(
       }
       const title = normalizeTitle(input.title);
       const description = normalizeDescription(input.description);
-      const imageUrl = normalizeImageUrl(input.imageUrl);
+      if (input.resolveImageUrl && input.imageUrl?.trim()) {
+        throw new ValidationError("Choose an image URL or an upload");
+      }
       const providers = normalizeProviderList(input.providers);
       const domains = [...new Set(input.domains.map(normalizeDomain))];
       const callbacks = [...new Set(input.callbacks.map(normalizeCallback))];
@@ -204,6 +207,13 @@ export function createAccountService(
         const allowed = domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
         if (!allowed) {
           throw new ValidationError("Each callback URL host must be an approved domain");
+        }
+      }
+      let imageUrl = normalizeImageUrl(input.imageUrl);
+      if (input.resolveImageUrl) {
+        imageUrl = normalizeImageUrl(await input.resolveImageUrl(accountId));
+        if (!imageUrl) {
+          throw new ValidationError("Image URL must be an https URL");
         }
       }
       let clientSecret: string | undefined;

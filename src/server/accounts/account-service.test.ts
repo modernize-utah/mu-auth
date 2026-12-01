@@ -178,4 +178,54 @@ describe("account service", () => {
     ).rejects.toBeInstanceOf(AccountAccessError);
     await expect(service.get("user_owner1", "tenant_requested")).rejects.toBeInstanceOf(TenantScopeError);
   });
+
+  it("stores an uploaded image on update and does not write when the upload fails", async () => {
+    const { accounts, repository } = memoryRepository();
+    const service = createAccountService(repository, () => ({
+      id: "tenant_clockedin",
+      clientId: "muc_clockedinclientid1",
+      clientSecret: "mus_secret_value_once",
+    }));
+    await service.create("user_owner1", { title: "Clocked In", slug: "clocked-in" });
+    const updated = await service.update("user_owner1", "tenant_clockedin", {
+      title: "Clocked In",
+      description: "Time tracking",
+      providers: ["email-password"],
+      domains: [],
+      callbacks: [],
+      allowlist: [],
+      resolveImageUrl: async () => "https://store.public.blob.vercel-storage.com/tenants/tenant_clockedin/logo.png",
+    });
+    expect(updated.imageUrl).toBe("https://store.public.blob.vercel-storage.com/tenants/tenant_clockedin/logo.png");
+    expect(accounts.get("tenant_clockedin")?.imageUrl).toBe(updated.imageUrl);
+
+    await expect(
+      service.update("user_owner1", "tenant_clockedin", {
+        title: "Clocked In",
+        description: "Time tracking",
+        providers: ["email-password"],
+        domains: [],
+        callbacks: [],
+        allowlist: [],
+        imageUrl: "https://cdn.example.com/logo.png",
+        resolveImageUrl: async () => "https://store.public.blob.vercel-storage.com/tenants/tenant_clockedin/other.png",
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(accounts.get("tenant_clockedin")?.imageUrl).toBe(updated.imageUrl);
+
+    await expect(
+      service.update("user_owner1", "tenant_clockedin", {
+        title: "Clocked In",
+        description: "Time tracking",
+        providers: ["email-password"],
+        domains: [],
+        callbacks: [],
+        allowlist: [],
+        resolveImageUrl: async () => {
+          throw new ValidationError("Image must be a PNG, JPEG, WebP, or GIF under 2 MB");
+        },
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(accounts.get("tenant_clockedin")?.imageUrl).toBe(updated.imageUrl);
+  });
 });

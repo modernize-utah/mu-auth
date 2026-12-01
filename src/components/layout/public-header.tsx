@@ -2,13 +2,22 @@
 
 import { MenuIcon } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
-const links = [{ href: "/sign-in", label: "Sign in" }];
+const links = [
+  { href: "/documentation", label: "Documentation" },
+  { href: "/sign-in", label: "Sign in" },
+];
+
+function currentPath(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function PublicHeader() {
+  const pathname = usePathname();
   return (
     <header className="border-b border-border">
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4 md:px-6">
@@ -18,7 +27,9 @@ export function PublicHeader() {
         <nav aria-label="Primary" className="hidden items-center gap-2 md:flex">
           {links.map((link) => (
             <Button key={link.href} variant="ghost" asChild>
-              <Link href={link.href}>{link.label}</Link>
+              <Link href={link.href} aria-current={currentPath(pathname, link.href) ? "page" : undefined}>
+                {link.label}
+              </Link>
             </Button>
           ))}
           <ThemeToggle />
@@ -38,7 +49,9 @@ export function PublicHeader() {
               <nav aria-label="Mobile" className="flex flex-col gap-2 px-4">
                 {links.map((link) => (
                   <Button key={link.href} variant="ghost" className="justify-start" asChild>
-                    <Link href={link.href}>{link.label}</Link>
+                    <Link href={link.href} aria-current={currentPath(pathname, link.href) ? "page" : undefined}>
+                      {link.label}
+                    </Link>
                   </Button>
                 ))}
               </nav>

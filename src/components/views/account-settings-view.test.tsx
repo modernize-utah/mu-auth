@@ -96,6 +96,24 @@ describe("AccountSettingsView credentials", () => {
     expect(sessionStorage.getItem(`mu-auth:client-secret:${account.id}`)).toBeNull();
   });
 
+  it("offers an image URL or a file upload", async () => {
+    const user = userEvent.setup();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ account }),
+    }) as unknown as typeof fetch;
+
+    renderView();
+
+    expect(await screen.findByLabelText("Image URL")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Image file")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "Upload a file" }));
+
+    expect(screen.getByLabelText("Image file")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Image URL")).not.toBeInTheDocument();
+  });
+
   it("opens the issued secret from account creation", async () => {
     rememberClientSecret(account.id, "mus_issued_once");
     global.fetch = jest.fn().mockResolvedValue({

@@ -3,7 +3,8 @@ export const ACCOUNT_IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
 export const ACCOUNT_IMAGE_ERROR = "Image must be a PNG, JPEG, WebP, or GIF under 2 MB";
 
 const TENANT_ID = /^[a-zA-Z0-9_-]{8,64}$/;
-const BLOB_HOST_SUFFIX = ".blob.vercel-storage.com";
+const PRIVATE_BLOB_HOST = ".private.blob.vercel-storage.com";
+const PUBLIC_BLOB_HOST = ".public.blob.vercel-storage.com";
 
 export function isHttpsImageUrl(value: string): boolean {
   try {
@@ -14,12 +15,12 @@ export function isHttpsImageUrl(value: string): boolean {
   }
 }
 
-export function privateBlobPathname(imageUrl: string, accountId: string): string | null {
+function blobPathname(imageUrl: string, accountId: string, hostSuffix: string): string | null {
   if (!TENANT_ID.test(accountId) || !isHttpsImageUrl(imageUrl)) {
     return null;
   }
   const url = new URL(imageUrl.trim());
-  if (!url.hostname.endsWith(BLOB_HOST_SUFFIX)) {
+  if (!url.hostname.endsWith(hostSuffix)) {
     return null;
   }
   let pathname: string;
@@ -36,6 +37,14 @@ export function privateBlobPathname(imageUrl: string, accountId: string): string
     return null;
   }
   return pathname;
+}
+
+export function privateBlobPathname(imageUrl: string, accountId: string): string | null {
+  return blobPathname(imageUrl, accountId, PRIVATE_BLOB_HOST);
+}
+
+export function publicBlobPathname(imageUrl: string, accountId: string): string | null {
+  return blobPathname(imageUrl, accountId, PUBLIC_BLOB_HOST);
 }
 
 export function accountImageSrc(imageUrl: string | null | undefined, accountId: string): string | null {

@@ -16,14 +16,14 @@ npm test
 npm run dev
 ```
 
-The public home page explains the portal and links to sign-in. Signed-in pages are Accounts, Directory, Sessions, and Profile.
+The public home page explains the portal and links to sign-in. How to sign in, register an application, and complete the authorization-code flow is published at `/documentation`. Signed-in pages are Accounts, Directory, Sessions, and Profile.
 
 ## Stack
 
 - Next.js App Router on Vercel
 - Prisma Postgres and forced row-level security
 - Better Auth for the portal identity
-- Vercel Blob for private files
+- Vercel Blob for public files
 - Tailwind CSS and shadcn/ui
 - Jest and Playwright
 

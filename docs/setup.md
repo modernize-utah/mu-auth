@@ -53,7 +53,7 @@ The first sign-up creates the user, a tenant, and an owner membership. No webhoo
 
 ## Blob
 
-Create a private Blob store and connect it to the project. Production reads `BLOB_STORE_ID` through Vercel OIDC. Local uploads also need `BLOB_READ_WRITE_TOKEN` in `.env.local`.
+Create a public Blob store and connect it to the project. Account images are stored with public access so the browser can load the Blob URL directly. Production reads `BLOB_STORE_ID` through Vercel OIDC. Local uploads also need `BLOB_READ_WRITE_TOKEN` in `.env.local`.
 
 Files are stored under `tenants/<tenantId>/`. The browser uploads through `POST /api/bff/files` as `multipart/form-data` with a `file` field.
 

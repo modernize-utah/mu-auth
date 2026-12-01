@@ -29,6 +29,19 @@ function accountForm(input: { title: string; slug: string; description: string; 
   return body;
 }
 
+type AccountUpdate = Omit<PortalAccount, "id" | "slug" | "clientId" | "role" | "hasClientSecret"> & {
+  rotateSecret?: boolean;
+  image?: File | null;
+};
+
+function accountUpdateForm(input: AccountUpdate & { image: File }) {
+  const body = new FormData();
+  const { image, ...config } = input;
+  body.set("config", JSON.stringify({ ...config, imageUrl: null }));
+  body.set("file", image);
+  return body;
+}
+
 async function readJson<T>(response: Response): Promise<T> {
   const body = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) {
@@ -82,12 +95,27 @@ export function useAccount(accountId: string) {
 export function useUpdateAccount(accountId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: Omit<PortalAccount, "id" | "slug" | "clientId" | "role" | "hasClientSecret"> & { rotateSecret?: boolean }) => {
-      const response = await fetch(`/api/bff/accounts/${accountId}`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(input),
-      });
+    mutationFn: async (input: AccountUpdate) => {
+      const image = input.image;
+      const response = image
+        ? await fetch(`/api/bff/accounts/${accountId}`, {
+            method: "PUT",
+            body: accountUpdateForm({ ...input, image }),
+          })
+        : await fetch(`/api/bff/accounts/${accountId}`, {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              title: input.title,
+              description: input.description,
+              imageUrl: input.imageUrl,
+              providers: input.providers,
+              domains: input.domains,
+              callbacks: input.callbacks,
+              allowlist: input.allowlist,
+              rotateSecret: input.rotateSecret,
+            }),
+          });
       return readJson<{ account: PortalAccount }>(response);
     },
     onSuccess: async () => {

@@ -22,6 +22,9 @@ export default function HomePage() {
             <Button variant="outline" asChild>
               <Link href="/sign-up">Create an identity</Link>
             </Button>
+            <Button variant="outline" asChild>
+              <Link href="/documentation">Documentation</Link>
+            </Button>
           </div>
         </section>
       </main>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ClientCredentialsDialog } from "@/components/client-credentials-dialog";
 import { CopyField } from "@/components/copy-field";
 import { Button } from "@/components/ui/button";
@@ -10,8 +10,18 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAccount, useUpdateAccount } from "@/hooks/use-accounts";
 import { forgetClientSecret, readClientSecret, rememberClientSecret } from "@/lib/client-secret";
-import { accountImageSrc } from "@/lib/account-image";
+import {
+  ACCOUNT_IMAGE_ACCEPT,
+  ACCOUNT_IMAGE_ERROR,
+  ACCOUNT_IMAGE_MAX_BYTES,
+  accountImageSrc,
+  isHttpsImageUrl,
+  privateBlobPathname,
+  publicBlobPathname,
+} from "@/lib/account-image";
 import { AUTHENTICATORS, AUTHENTICATOR_LABELS, type Authenticator } from "@/lib/providers";
+
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
 function lines(value: string) {
   return value
@@ -20,13 +30,29 @@ function lines(value: string) {
     .filter(Boolean);
 }
 
+function fileError(file: File): string | null {
+  if (!IMAGE_TYPES.has(file.type) || file.size === 0 || file.size > ACCOUNT_IMAGE_MAX_BYTES) {
+    return ACCOUNT_IMAGE_ERROR;
+  }
+  return null;
+}
+
+function storedBlob(imageUrl: string, accountId: string) {
+  return Boolean(publicBlobPathname(imageUrl, accountId) || privateBlobPathname(imageUrl, accountId));
+}
+
 export function AccountSettingsView({ accountId }: { accountId: string }) {
   const account = useAccount(accountId);
   const save = useUpdateAccount(accountId);
   const rotate = useUpdateAccount(accountId);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [imageSource, setImageSource] = useState<"url" | "upload">("url");
   const [imageUrl, setImageUrl] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewRef = useRef<string | null>(null);
   const [providers, setProviders] = useState<Authenticator[]>([]);
   const [domains, setDomains] = useState("");
   const [callbacks, setCallbacks] = useState("");
@@ -35,6 +61,31 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
   const current = account.data?.account;
   const canEdit = current?.role === "owner" || current?.role === "admin";
   const imageSrc = accountImageSrc(imageUrl, accountId);
+
+  useEffect(() => {
+    return () => {
+      if (previewRef.current?.startsWith("blob:")) {
+        URL.revokeObjectURL(previewRef.current);
+      }
+    };
+  }, []);
+
+  function replacePreview(next: string | null) {
+    if (previewRef.current?.startsWith("blob:")) {
+      URL.revokeObjectURL(previewRef.current);
+    }
+    previewRef.current = next;
+    setPreviewUrl(next);
+  }
+
+  function chooseImageSource(next: "url" | "upload") {
+    setImageSource(next);
+    setImageError(null);
+    if (next === "url") {
+      setImageFile(null);
+      replacePreview(null);
+    }
+  }
 
   useEffect(() => {
     setSecret(readClientSecret(accountId));
@@ -47,11 +98,19 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
     setTitle(current.title);
     setDescription(current.description);
     setImageUrl(current.imageUrl ?? "");
+    setImageSource(current.imageUrl && storedBlob(current.imageUrl, accountId) ? "upload" : "url");
+    setImageFile(null);
+    setImageError(null);
+    if (previewRef.current?.startsWith("blob:")) {
+      URL.revokeObjectURL(previewRef.current);
+    }
+    previewRef.current = null;
+    setPreviewUrl(null);
     setProviders(current.providers);
     setDomains(current.domains.join("\n"));
     setCallbacks(current.callbacks.join("\n"));
     setAllowlist(current.allowlist.join("\n"));
-  }, [current]);
+  }, [accountId, current]);
 
   if (account.isPending) {
     return <p>Loading account</p>;
@@ -162,10 +221,24 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
             className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
+              if (imageSource === "url" && imageUrl.trim() && !isHttpsImageUrl(imageUrl)) {
+                setImageError("Image URL must be an https URL");
+                return;
+              }
+              if (imageSource === "upload" && imageFile) {
+                const problem = fileError(imageFile);
+                if (problem) {
+                  setImageError(problem);
+                  return;
+                }
+              }
+              setImageError(null);
+              const replacingImage = imageSource === "upload" && imageFile;
               save.mutate({
                 title,
                 description,
-                imageUrl: imageUrl || null,
+                imageUrl: replacingImage ? null : imageUrl || null,
+                image: replacingImage ? imageFile : null,
                 providers,
                 domains: lines(domains),
                 callbacks: lines(callbacks),
@@ -181,11 +254,88 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
               <Label htmlFor="config-description">Description</Label>
               <Textarea id="config-description" disabled={!canEdit} value={description} onChange={(event) => setDescription(event.target.value)} />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="config-image">Image URL</Label>
-              <Input id="config-image" type="url" disabled={!canEdit} value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} />
-              {imageSrc ? <img src={imageSrc} alt="" className="h-12 w-12 rounded-md object-cover" /> : null}
-            </div>
+            <fieldset className="flex flex-col gap-3" disabled={!canEdit || save.isPending}>
+              <legend className="text-sm font-medium">App image</legend>
+              <p className="text-sm text-muted-foreground">Optional. People see this image when they sign in.</p>
+              <div className="flex flex-wrap gap-4">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="config-image-source"
+                    checked={imageSource === "url"}
+                    onChange={() => chooseImageSource("url")}
+                  />
+                  From a URL
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="config-image-source"
+                    checked={imageSource === "upload"}
+                    onChange={() => chooseImageSource("upload")}
+                  />
+                  Upload a file
+                </label>
+              </div>
+              {imageSource === "url" ? (
+                <div key="config-image-url" className="flex flex-col gap-1.5">
+                  <Label htmlFor="config-image">Image URL</Label>
+                  <Input
+                    id="config-image"
+                    type="url"
+                    inputMode="url"
+                    placeholder="https://example.org/logo.png"
+                    disabled={!canEdit}
+                    value={imageUrl}
+                    aria-invalid={imageError ? true : undefined}
+                    onChange={(event) => {
+                      setImageUrl(event.target.value);
+                      setImageError(null);
+                    }}
+                  />
+                </div>
+              ) : (
+                <div key="config-image-file" className="flex flex-col gap-1.5">
+                  <Label htmlFor="config-image-file">Image file</Label>
+                  <Input
+                    id="config-image-file"
+                    type="file"
+                    accept={ACCOUNT_IMAGE_ACCEPT}
+                    disabled={!canEdit}
+                    aria-invalid={imageError ? true : undefined}
+                    onChange={(event) => {
+                      const next = event.target.files?.[0] ?? null;
+                      setImageError(null);
+                      if (!next) {
+                        setImageFile(null);
+                        replacePreview(null);
+                        return;
+                      }
+                      const problem = fileError(next);
+                      if (problem) {
+                        setImageFile(null);
+                        replacePreview(null);
+                        setImageError(problem);
+                        event.target.value = "";
+                        return;
+                      }
+                      setImageFile(next);
+                      replacePreview(URL.createObjectURL(next));
+                    }}
+                  />
+                  <p className="text-sm text-muted-foreground">PNG, JPEG, WebP, or GIF under 2 MB. The file is stored in the public Blob store.</p>
+                </div>
+              )}
+              {imageSource === "url" && imageSrc ? <img src={imageSrc} alt="" className="h-12 w-12 rounded-md object-cover" /> : null}
+              {imageSource === "upload" && (previewUrl || imageSrc) ? (
+                <img src={previewUrl || imageSrc || ""} alt="" className="h-12 w-12 rounded-md object-cover" />
+              ) : null}
+              {imageError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {imageError}
+                </p>
+              ) : null}
+            </fieldset>
             <fieldset className="flex flex-col gap-2" disabled={!canEdit}>
               <legend className="text-sm font-medium">Sign-in methods</legend>
               {AUTHENTICATORS.map((authenticator) => (

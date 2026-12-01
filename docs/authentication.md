@@ -2,6 +2,8 @@
 
 This service is the Modernize Utah sign-in portal. A person has one identity. An account is an application. Membership joins people and accounts. A sign-in to one account does not replace the session for another account.
 
+Public instructions for people and applications are at `/documentation`.
+
 Better Auth stores the identity: users, passwords, and provider connections. The portal stores the application session separately, with the user, the authenticator, and the account.
 
 ## Sign-in

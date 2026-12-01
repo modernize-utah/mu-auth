@@ -1,12 +1,14 @@
-import { accountImageSrc, privateBlobPathname } from "@/lib/account-image";
+import { accountImageSrc, privateBlobPathname, publicBlobPathname } from "@/lib/account-image";
 
 const accountId = "tenant_clockedin";
-const blobUrl = `https://store.private.blob.vercel-storage.com/tenants/${accountId}/logo.png`;
+const privateBlobUrl = `https://store.private.blob.vercel-storage.com/tenants/${accountId}/logo.png`;
+const publicBlobUrl = `https://store.public.blob.vercel-storage.com/tenants/${accountId}/logo.png`;
 
 describe("account image urls", () => {
-  it("keeps an external https image and rewrites a private blob to the account route", () => {
+  it("keeps an external https image, uses a public blob directly, and rewrites a private blob", () => {
     expect(accountImageSrc("https://cdn.example.com/logo.png", accountId)).toBe("https://cdn.example.com/logo.png");
-    expect(accountImageSrc(blobUrl, accountId)).toBe(
+    expect(accountImageSrc(publicBlobUrl, accountId)).toBe(publicBlobUrl);
+    expect(accountImageSrc(privateBlobUrl, accountId)).toBe(
       `/api/account-images/${accountId}?v=${encodeURIComponent(`tenants/${accountId}/logo.png`)}`,
     );
     expect(accountImageSrc("http://cdn.example.com/logo.png", accountId)).toBeNull();
@@ -14,14 +16,18 @@ describe("account image urls", () => {
   });
 
   it("only accepts a blob path stored for that account", () => {
-    expect(privateBlobPathname(blobUrl, accountId)).toBe(`tenants/${accountId}/logo.png`);
-    expect(privateBlobPathname(blobUrl, "tenant_otheracct")).toBeNull();
+    expect(publicBlobPathname(publicBlobUrl, accountId)).toBe(`tenants/${accountId}/logo.png`);
+    expect(publicBlobPathname(privateBlobUrl, accountId)).toBeNull();
+    expect(privateBlobPathname(privateBlobUrl, accountId)).toBe(`tenants/${accountId}/logo.png`);
+    expect(privateBlobPathname(publicBlobUrl, accountId)).toBeNull();
+    expect(privateBlobPathname(privateBlobUrl, "tenant_otheracct")).toBeNull();
     expect(
-      privateBlobPathname(
-        `https://store.private.blob.vercel-storage.com/tenants/${accountId}/../secret.png`,
+      publicBlobPathname(
+        `https://store.public.blob.vercel-storage.com/tenants/${accountId}/../secret.png`,
         accountId,
       ),
     ).toBeNull();
     expect(privateBlobPathname("https://blob.vercel-storage.com.evil.test/tenants/tenant_clockedin/logo.png", accountId)).toBeNull();
+    expect(publicBlobPathname("https://public.blob.vercel-storage.com.evil.test/tenants/tenant_clockedin/logo.png", accountId)).toBeNull();
   });
 });
