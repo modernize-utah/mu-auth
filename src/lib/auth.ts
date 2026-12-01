@@ -7,7 +7,7 @@ import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { jwt } from "better-auth/plugins/jwt";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { username } from "better-auth/plugins/username";
-import { configuredSocialProviders } from "@/lib/providers";
+import { configuredSocialProviders, trustedOAuthProviderIds } from "@/lib/providers";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { sendAuthEmail } from "@/server/auth/mailer";
 import { getPrisma } from "@/server/db/client";
@@ -118,6 +118,14 @@ function buildAuth() {
       enabled: true,
       minPasswordLength: 12,
       maxPasswordLength: 128,
+    },
+    account: {
+      accountLinking: {
+        enabled: true,
+        trustedProviders: trustedOAuthProviderIds(),
+        // Match an existing person by the provider email even when this portal has not verified that address yet.
+        requireLocalEmailVerified: false,
+      },
     },
     socialProviders: socialProviders(),
     session: {

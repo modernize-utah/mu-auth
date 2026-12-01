@@ -93,6 +93,10 @@ export const SOCIAL_PROVIDERS = [
 
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
+export function trustedOAuthProviderIds(): string[] {
+  return SOCIAL_PROVIDERS.map((item) => item.provider);
+}
+
 export function configuredSocialProviders(
   env: Record<string, string | undefined> = process.env,
 ): SocialProvider[] {
