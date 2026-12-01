@@ -1,6 +1,6 @@
 import { createAccountService, type AccountRecord, type AccountRepository } from "@/server/accounts/account-service";
 import { AccountAccessError } from "@/server/accounts/errors";
-import { TenantScopeError } from "@/server/tenancy/errors";
+import { TenantScopeError, ValidationError } from "@/server/tenancy/errors";
 
 function memoryRepository() {
   const accounts = new Map<string, AccountRecord & { ownerUserId: string }>();
@@ -77,6 +77,48 @@ describe("account service", () => {
     expect(created.providers).toEqual(["username-password", "email-password", "otp", "magic-link"]);
     expect(accounts.get("tenant_clockedin")?.clientSecretHash).not.toBe("mus_secret_value_once");
     expect(await service.get("user_other99", "tenant_clockedin")).toBeNull();
+  });
+
+  it("stores an https image and does not write the account when the upload fails", async () => {
+    const { accounts, repository } = memoryRepository();
+    let writes = 0;
+    const counting: AccountRepository = {
+      ...repository,
+      async create(input) {
+        writes += 1;
+        await repository.create(input);
+      },
+    };
+    const service = createAccountService(counting, () => ({
+      id: "tenant_clockedin",
+      clientId: "muc_clockedinclientid1",
+      clientSecret: "mus_secret_value_once",
+    }));
+    const created = await service.create("user_owner1", {
+      title: "Clocked In",
+      slug: "clocked-in",
+      imageUrl: "https://cdn.example.com/logo.png",
+    });
+    expect(created.imageUrl).toBe("https://cdn.example.com/logo.png");
+    expect(accounts.get("tenant_clockedin")?.imageUrl).toBe("https://cdn.example.com/logo.png");
+
+    await expect(
+      service.create("user_owner1", {
+        title: "Clocked In",
+        slug: "clocked-in",
+        resolveImageUrl: async () => {
+          throw new ValidationError("Image must be a PNG, JPEG, WebP, or GIF under 2 MB");
+        },
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(writes).toBe(1);
+    await expect(
+      service.create("user_owner1", {
+        title: "Clocked In",
+        slug: "clocked-in",
+        imageUrl: "http://cdn.example.com/logo.png",
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 
   it("rejects a member update and a row that belongs to another account", async () => {

@@ -99,7 +99,13 @@ export function createAccountService(
   return {
     async create(
       userId: string,
-      input: { title: string; slug: string; description?: string },
+      input: {
+        title: string;
+        slug: string;
+        description?: string;
+        imageUrl?: string | null;
+        resolveImageUrl?: (accountId: string) => Promise<string>;
+      },
     ): Promise<CreatedAccount> {
       assertUserId(userId);
       assertTenantSlug(input.slug);
@@ -107,13 +113,23 @@ export function createAccountService(
       const description = normalizeDescription(input.description ?? "");
       const generated = ids();
       assertTenantId(generated.id);
+      if (input.resolveImageUrl && input.imageUrl?.trim()) {
+        throw new ValidationError("Choose an image URL or an upload");
+      }
+      let imageUrl = normalizeImageUrl(input.imageUrl);
+      if (input.resolveImageUrl) {
+        imageUrl = normalizeImageUrl(await input.resolveImageUrl(generated.id));
+        if (!imageUrl) {
+          throw new ValidationError("Image URL must be an https URL");
+        }
+      }
       const providers = defaultEnabledProviders();
       await repository.create({
         id: generated.id,
         slug: input.slug,
         title,
         description,
-        imageUrl: null,
+        imageUrl,
         clientId: generated.clientId,
         clientSecretHash: sha256(generated.clientSecret),
         ownerUserId: userId,
@@ -124,7 +140,7 @@ export function createAccountService(
         slug: input.slug,
         title,
         description,
-        imageUrl: null,
+        imageUrl,
         clientId: generated.clientId,
         providers,
         domains: [],

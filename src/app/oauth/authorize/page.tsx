@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { accountImageSrc } from "@/lib/account-image";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -86,13 +87,13 @@ async function AuthorizeGate({
     redirect(`/sign-in?client_id=${encodeURIComponent(fields.clientId)}&return_to=${encodeURIComponent(returnTo)}`);
   }
 
+  const imageSrc = accountImageSrc(account.imageUrl, account.id);
+
   return (
     <main id="main" className="mx-auto flex w-full max-w-lg flex-1 items-center p-6">
       <Card className="w-full">
         <CardHeader>
-          {account.imageUrl ? (
-            <img src={account.imageUrl} alt="" className="mb-3 h-12 w-12 rounded-md object-cover" />
-          ) : null}
+          {imageSrc ? <img src={imageSrc} alt="" className="mb-3 h-12 w-12 rounded-md object-cover" /> : null}
           <CardTitle>Continue to {account.title}</CardTitle>
           <CardDescription>
             {account.description || "This application will receive your name, email, and the sign-in method you used."}

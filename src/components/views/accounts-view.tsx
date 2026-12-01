@@ -2,13 +2,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAccounts, useCreateAccount } from "@/hooks/use-accounts";
+import { ACCOUNT_IMAGE_ACCEPT, ACCOUNT_IMAGE_ERROR, ACCOUNT_IMAGE_MAX_BYTES, isHttpsImageUrl } from "@/lib/account-image";
 import { rememberClientSecret } from "@/lib/client-secret";
+
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+
+function fileError(file: File): string | null {
+  if (!IMAGE_TYPES.has(file.type) || file.size === 0 || file.size > ACCOUNT_IMAGE_MAX_BYTES) {
+    return ACCOUNT_IMAGE_ERROR;
+  }
+  return null;
+}
 
 export function AccountsView() {
   const accounts = useAccounts();
@@ -17,6 +27,39 @@ export function AccountsView() {
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
+  const [imageSource, setImageSource] = useState<"url" | "upload">("url");
+  const [imageUrl, setImageUrl] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewRef.current?.startsWith("blob:")) {
+        URL.revokeObjectURL(previewRef.current);
+      }
+    };
+  }, []);
+
+  function replacePreview(next: string | null) {
+    if (previewRef.current?.startsWith("blob:")) {
+      URL.revokeObjectURL(previewRef.current);
+    }
+    previewRef.current = next;
+    setPreviewUrl(next);
+  }
+
+  function chooseImageSource(next: "url" | "upload") {
+    setImageSource(next);
+    setImageError(null);
+    if (next === "url") {
+      setImageFile(null);
+      replacePreview(null);
+      return;
+    }
+    setImageUrl("");
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
@@ -62,8 +105,26 @@ export function AccountsView() {
             className="flex flex-col gap-3"
             onSubmit={(event) => {
               event.preventDefault();
+              if (imageSource === "url" && imageUrl.trim() && !isHttpsImageUrl(imageUrl)) {
+                setImageError("Image URL must be an https URL");
+                return;
+              }
+              if (imageSource === "upload" && imageFile) {
+                const problem = fileError(imageFile);
+                if (problem) {
+                  setImageError(problem);
+                  return;
+                }
+              }
+              setImageError(null);
               create.mutate(
-                { title, slug, description },
+                {
+                  title,
+                  slug,
+                  description,
+                  imageUrl: imageSource === "url" ? imageUrl : "",
+                  image: imageSource === "upload" ? imageFile : null,
+                },
                 {
                   onSuccess: (result) => {
                     const issued = result.account.clientSecret;
@@ -73,6 +134,10 @@ export function AccountsView() {
                     setTitle("");
                     setSlug("");
                     setDescription("");
+                    setImageUrl("");
+                    setImageFile(null);
+                    setImageError(null);
+                    replacePreview(null);
                     router.push(`/app/accounts/${result.account.id}`);
                   },
                 },
@@ -91,6 +156,87 @@ export function AccountsView() {
               <Label htmlFor="account-description">Description</Label>
               <Input id="account-description" value={description} onChange={(event) => setDescription(event.target.value)} />
             </div>
+            <fieldset className="flex flex-col gap-3" disabled={create.isPending}>
+              <legend className="text-sm font-medium">App image</legend>
+              <p className="text-sm text-muted-foreground">Optional. People see this image when they sign in.</p>
+              <div className="flex flex-wrap gap-4">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="account-image-source"
+                    checked={imageSource === "url"}
+                    onChange={() => chooseImageSource("url")}
+                  />
+                  From a URL
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="account-image-source"
+                    checked={imageSource === "upload"}
+                    onChange={() => chooseImageSource("upload")}
+                  />
+                  Upload a file
+                </label>
+              </div>
+              {imageSource === "url" ? (
+                <div key="image-url" className="flex flex-col gap-1.5">
+                  <Label htmlFor="account-image-url">Image URL</Label>
+                  <Input
+                    id="account-image-url"
+                    type="url"
+                    inputMode="url"
+                    placeholder="https://example.org/logo.png"
+                    value={imageUrl}
+                    aria-invalid={imageError ? true : undefined}
+                    onChange={(event) => {
+                      setImageUrl(event.target.value);
+                      setImageError(null);
+                    }}
+                  />
+                </div>
+              ) : (
+                <div key="image-file" className="flex flex-col gap-1.5">
+                  <Label htmlFor="account-image-file">Image file</Label>
+                  <Input
+                    id="account-image-file"
+                    type="file"
+                    accept={ACCOUNT_IMAGE_ACCEPT}
+                    aria-invalid={imageError ? true : undefined}
+                    onChange={(event) => {
+                      const next = event.target.files?.[0] ?? null;
+                      setImageError(null);
+                      if (!next) {
+                        setImageFile(null);
+                        replacePreview(null);
+                        return;
+                      }
+                      const problem = fileError(next);
+                      if (problem) {
+                        setImageFile(null);
+                        replacePreview(null);
+                        setImageError(problem);
+                        event.target.value = "";
+                        return;
+                      }
+                      setImageFile(next);
+                      replacePreview(URL.createObjectURL(next));
+                    }}
+                  />
+                </div>
+              )}
+              {imageSource === "url" && isHttpsImageUrl(imageUrl) ? (
+                <img src={imageUrl.trim()} alt="" className="h-12 w-12 rounded-md object-cover" />
+              ) : null}
+              {imageSource === "upload" && previewUrl ? (
+                <img src={previewUrl} alt="" className="h-12 w-12 rounded-md object-cover" />
+              ) : null}
+              {imageError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {imageError}
+                </p>
+              ) : null}
+            </fieldset>
             {create.isError ? (
               <p role="alert" className="text-sm text-destructive">
                 {create.error.message}

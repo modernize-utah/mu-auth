@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAccount, useUpdateAccount } from "@/hooks/use-accounts";
 import { forgetClientSecret, readClientSecret, rememberClientSecret } from "@/lib/client-secret";
+import { accountImageSrc } from "@/lib/account-image";
 import { AUTHENTICATORS, AUTHENTICATOR_LABELS, type Authenticator } from "@/lib/providers";
 
 function lines(value: string) {
@@ -33,6 +34,7 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
   const [secret, setSecret] = useState<string | null>(null);
   const current = account.data?.account;
   const canEdit = current?.role === "owner" || current?.role === "admin";
+  const imageSrc = accountImageSrc(imageUrl, accountId);
 
   useEffect(() => {
     setSecret(readClientSecret(accountId));
@@ -182,6 +184,7 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="config-image">Image URL</Label>
               <Input id="config-image" type="url" disabled={!canEdit} value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} />
+              {imageSrc ? <img src={imageSrc} alt="" className="h-12 w-12 rounded-md object-cover" /> : null}
             </div>
             <fieldset className="flex flex-col gap-2" disabled={!canEdit}>
               <legend className="text-sm font-medium">Sign-in methods</legend>

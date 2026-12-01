@@ -39,6 +39,13 @@ async function readAccount(accountId: string, role: AccountRecord["role"]): Prom
   });
 }
 
+export async function readPublicAccountImage(accountId: string): Promise<string | null> {
+  return withScope({ type: "tenant", tenantId: accountId }, async (db) => {
+    const tenant = await db.tenant.findFirst();
+    return tenant?.logoUrl ?? null;
+  });
+}
+
 export function createAccountRepository(): AccountRepository {
   return {
     async create(input) {

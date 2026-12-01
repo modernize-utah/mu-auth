@@ -1,3 +1,4 @@
+import { accountImageSrc } from "@/lib/account-image";
 import { configuredSocialProviders, LOCAL_AUTHENTICATORS, type Authenticator } from "@/lib/providers";
 import { safeInternalPath } from "@/lib/return-to";
 import { hasDatabase } from "@/server/db/client";
@@ -31,7 +32,7 @@ export async function loadSignInContext(search: {
     if (account) {
       title = account.title;
       description = account.description || `Sign in to ${account.title}.`;
-      imageUrl = account.imageUrl;
+      imageUrl = accountImageSrc(account.imageUrl, account.id);
       methods = account.providers;
     }
   }

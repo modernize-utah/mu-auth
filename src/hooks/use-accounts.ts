@@ -20,6 +20,15 @@ export type PortalAccount = {
   clientSecret?: string;
 };
 
+function accountForm(input: { title: string; slug: string; description: string; image: File }) {
+  const body = new FormData();
+  body.set("title", input.title);
+  body.set("slug", input.slug);
+  body.set("description", input.description);
+  body.set("file", input.image);
+  return body;
+}
+
 async function readJson<T>(response: Response): Promise<T> {
   const body = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) {
@@ -38,12 +47,23 @@ export function useAccounts() {
 export function useCreateAccount() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { title: string; slug: string; description: string }) => {
-      const response = await fetch("/api/bff/accounts", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(input),
-      });
+    mutationFn: async (input: { title: string; slug: string; description: string; imageUrl?: string; image?: File | null }) => {
+      const image = input.image;
+      const response = image
+        ? await fetch("/api/bff/accounts", {
+            method: "POST",
+            body: accountForm({ ...input, image }),
+          })
+        : await fetch("/api/bff/accounts", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              title: input.title,
+              slug: input.slug,
+              description: input.description,
+              imageUrl: input.imageUrl || null,
+            }),
+          });
       return readJson<{ account: PortalAccount }>(response);
     },
     onSuccess: async () => {
