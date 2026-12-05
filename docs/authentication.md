@@ -22,7 +22,7 @@ Social buttons appear only for providers that have credentials. An account owner
 
 ## Accounts
 
-An owner or admin can set the title, description, image, enabled providers, approved domains, callback URLs, and an optional email allowlist. Creating an account issues a client id. The client secret is shown once. An empty allowlist admits any email. A non-empty allowlist admits only those addresses.
+An owner or admin can set the title, description, image, enabled providers, approved domains, callback URLs, and an optional email allowlist. Creating an account issues a client id. The client secret is shown once. An empty allowlist admits any email. A non-empty allowlist admits only those addresses. The accounts list shows applications this person owns or administers. Signing in through an application does not add that application to the person's accounts.
 
 A callback URL must match exactly, and its host must be an approved domain or a subdomain of one. Localhost may use http. Every other callback uses https.
 

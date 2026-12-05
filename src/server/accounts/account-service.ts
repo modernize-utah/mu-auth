@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { defaultEnabledProviders, type Authenticator } from "@/lib/providers";
 import {
   normalizeAllowlistEmail,
+  canManageAccount,
   normalizeCallback,
   normalizeDescription,
   normalizeDomain,
@@ -88,10 +89,6 @@ function assertSameAccount(account: AccountRecord, accountId: string): AccountRe
   return account;
 }
 
-function canConfigure(role: AccountRecord["role"]) {
-  return role === "owner" || role === "admin";
-}
-
 export function createAccountService(
   repository: AccountRepository,
   ids: () => { id: string; clientId: string; clientSecret: string } = createAccountIds,
@@ -155,14 +152,14 @@ export function createAccountService(
     async list(userId: string): Promise<PublicAccount[]> {
       assertUserId(userId);
       const accounts = await repository.listForUser(userId);
-      return accounts.filter((account) => account.role);
+      return accounts.filter((account) => canManageAccount(account.role));
     },
 
     async get(userId: string, accountId: string): Promise<PublicAccount | null> {
       assertUserId(userId);
       assertTenantId(accountId);
       const account = await repository.findForMember(accountId, userId);
-      if (!account) {
+      if (!account || !canManageAccount(account.role)) {
         return null;
       }
       return toPublic(assertSameAccount(account, accountId));
@@ -186,13 +183,10 @@ export function createAccountService(
       assertUserId(userId);
       assertTenantId(accountId);
       const existing = await repository.findForMember(accountId, userId);
-      if (!existing) {
+      if (!existing || !canManageAccount(existing.role)) {
         throw new AccountAccessError("Account not found", 404);
       }
       assertSameAccount(existing, accountId);
-      if (!canConfigure(existing.role)) {
-        throw new AccountAccessError("Only an owner or admin can change this account", 403);
-      }
       const title = normalizeTitle(input.title);
       const description = normalizeDescription(input.description);
       if (input.resolveImageUrl && input.imageUrl?.trim()) {

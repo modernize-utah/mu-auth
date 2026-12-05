@@ -123,6 +123,17 @@ export function callbackAllowed(
   return hostAllowed(domains, new URL(canonical).hostname);
 }
 
+export function canManageAccount(role: string | null | undefined): role is "owner" | "admin" {
+  return role === "owner" || role === "admin";
+}
+
+export function preferredManagedTenantId(
+  memberships: readonly { tenantId?: string | null; role?: string | null }[],
+): string | null {
+  const managed = memberships.filter((row) => row.tenantId && canManageAccount(row.role));
+  return managed.find((row) => row.role === "owner")?.tenantId ?? managed[0]?.tenantId ?? null;
+}
+
 export function providerEnabled(
   enabled: readonly string[],
   authenticator: string,

@@ -108,8 +108,9 @@ export default function DocumentationPage() {
               </p>
               <p>
                 Leave the email allowlist empty to admit every address. Add addresses to admit only those people. The
-                comparison is case-insensitive. The first successful sign-in adds the person as a member of the
-                application. Enable at least one sign-in method. An owner or admin can change this configuration.
+                comparison is case-insensitive. A successful sign-in creates a session for that application and does
+                not give the person the application account. Enable at least one sign-in method. An owner or admin can
+                change this configuration.
               </p>
             </Section>
 

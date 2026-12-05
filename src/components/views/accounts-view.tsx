@@ -66,7 +66,7 @@ export function AccountsView() {
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Accounts</h1>
         <p className="text-sm text-muted-foreground">
-          Each account is an application that signs people in through this portal. People can belong to many accounts, and each sign-in keeps its own session.
+          Each account is an application that signs people in through this portal. You see the applications created for this sign-in. Signing in to an application does not add it here.
         </p>
       </div>
       {accounts.isPending ? <p>Loading accounts</p> : null}

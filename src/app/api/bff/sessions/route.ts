@@ -1,6 +1,6 @@
 import { getAccountService } from "@/server/accounts/runtime";
 import { requireSessionActor } from "@/server/auth/require-session";
-import { listPortalSessions, revokePortalSession } from "@/server/oauth/oauth-repository";
+import { listPortalSessions, readAccountTitle, revokePortalSession } from "@/server/oauth/oauth-repository";
 
 export async function GET() {
   const actor = await requireSessionActor();
@@ -11,18 +11,19 @@ export async function GET() {
   if (!accounts || !actor.userId) {
     return Response.json({ error: "database is not configured" }, { status: 503 });
   }
-  const [sessions, memberships] = await Promise.all([
-    listPortalSessions(actor.userId),
-    accounts.list(actor.userId),
-  ]);
-  const titles = new Map(memberships.map((account) => [account.id, account.title]));
+  const sessions = await listPortalSessions(actor.userId);
+  const titles = new Map<string, string>();
+  for (const session of sessions) {
+    if (titles.has(session.accountId)) {
+      continue;
+    }
+    titles.set(session.accountId, (await readAccountTitle(session.accountId)) ?? session.accountId);
+  }
   return Response.json({
-    sessions: sessions
-      .filter((session) => titles.has(session.accountId))
-      .map((session) => ({
-        ...session,
-        accountTitle: titles.get(session.accountId) ?? session.accountId,
-      })),
+    sessions: sessions.map((session) => ({
+      ...session,
+      accountTitle: titles.get(session.accountId) ?? session.accountId,
+    })),
   });
 }
 

@@ -66,25 +66,6 @@ export function createOauthRepository(): OauthRepository {
       return account;
     },
 
-    async findMembership(accountId, userId) {
-      return withScope({ type: "tenant", tenantId: accountId }, async (db) => {
-        const membership = await db.membership.findFirst({ where: { userId } });
-        return membership?.role ? { role: membership.role } : null;
-      });
-    },
-
-    async addMembership(accountId, userId) {
-      await withScope({ type: "tenant", tenantId: accountId }, async (db) => {
-        const existing = await db.membership.findFirst({ where: { userId } });
-        if (existing) {
-          return;
-        }
-        await db.membership.create({
-          data: { id: createId("member"), tenantId: accountId, userId, role: "member" },
-        });
-      });
-    },
-
     async createSession(input) {
       return withScope({ type: "tenant", tenantId: input.accountId }, async (db) => {
         const session = await db.portalSession.create({
@@ -247,6 +228,13 @@ export function createOauthRepository(): OauthRepository {
       return { id: user.id, email: user.email, name: user.name };
     },
   };
+}
+
+export async function readAccountTitle(accountId: string): Promise<string | null> {
+  return withScope({ type: "tenant", tenantId: accountId }, async (db) => {
+    const tenant = await db.tenant.findFirst();
+    return tenant?.name ?? null;
+  });
 }
 
 export async function listPortalSessions(userId: string) {

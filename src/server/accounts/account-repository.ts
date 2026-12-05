@@ -1,3 +1,4 @@
+import { canManageAccount } from "@/server/accounts/account-policy";
 import { isAuthenticator, type Authenticator } from "@/lib/providers";
 import type { AccountRecord, AccountRepository, PublicAccount } from "@/server/accounts/account-service";
 import { createId, withScope } from "@/server/db/scoped";
@@ -96,7 +97,7 @@ export function createAccountRepository(): AccountRepository {
       for (const membership of memberships) {
         const accountId = membership.tenantId;
         const role = membership.role;
-        if (!accountId || (role !== "owner" && role !== "admin" && role !== "member")) {
+        if (!accountId || !canManageAccount(role)) {
           continue;
         }
         const account = await readAccount(accountId, role);

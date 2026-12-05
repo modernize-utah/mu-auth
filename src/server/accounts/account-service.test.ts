@@ -166,6 +166,7 @@ describe("account service", () => {
       },
     };
     const service = createAccountService(repository);
+    await expect(service.get("user_member1", "tenant_member1")).resolves.toBeNull();
     await expect(
       service.update("user_member1", "tenant_member1", {
         title: "Changed",
@@ -177,6 +178,55 @@ describe("account service", () => {
       }),
     ).rejects.toBeInstanceOf(AccountAccessError);
     await expect(service.get("user_owner1", "tenant_requested")).rejects.toBeInstanceOf(TenantScopeError);
+  });
+
+  it("lists accounts this person owns or administers", async () => {
+    const repository: AccountRepository = {
+      async create() {
+        throw new Error("unused");
+      },
+      async findForMember() {
+        return null;
+      },
+      async replaceConfig() {
+        throw new Error("unused");
+      },
+      async listForUser() {
+        return [
+          {
+            id: "tenant_ownedacct",
+            slug: "owned",
+            title: "Owned",
+            description: "",
+            imageUrl: null,
+            clientId: "muc_ownedclientid12345",
+            providers: ["email-password"],
+            domains: [],
+            callbacks: [],
+            allowlist: [],
+            role: "owner",
+            hasClientSecret: false,
+          },
+          {
+            id: "tenant_signedin1",
+            slug: "signed",
+            title: "Signed in",
+            description: "",
+            imageUrl: null,
+            clientId: "muc_signedclientid1234",
+            providers: ["email-password"],
+            domains: [],
+            callbacks: [],
+            allowlist: [],
+            role: "member",
+            hasClientSecret: false,
+          },
+        ];
+      },
+    };
+    const service = createAccountService(repository);
+    const visible = await service.list("user_owner1");
+    expect(visible.map((account) => account.title)).toEqual(["Owned"]);
   });
 
   it("stores an uploaded image on update and does not write when the upload fails", async () => {

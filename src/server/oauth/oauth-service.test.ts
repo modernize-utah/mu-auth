@@ -28,16 +28,9 @@ function memoryOauth(accounts: OauthAccount[]) {
   const sessions: PortalSessionRecord[] = [];
   const codes: Array<StoredCode & { codeHash: string; consumed: boolean }> = [];
   const refreshes: Array<StoredRefresh & { tokenHash: string }> = [];
-  const members: Array<{ accountId: string; userId: string; role: string }> = [];
   const repository: OauthRepository = {
     async findAccountByClientId(clientId) {
       return accounts.find((item) => item.clientId === clientId) ?? null;
-    },
-    async findMembership(accountId, userId) {
-      return members.find((item) => item.accountId === accountId && item.userId === userId) ?? null;
-    },
-    async addMembership(accountId, userId) {
-      members.push({ accountId, userId, role: "member" });
     },
     async createSession(input) {
       const session = {
@@ -88,7 +81,7 @@ function memoryOauth(accounts: OauthAccount[]) {
       return { id: userId, email: "ada@example.org", name: "Ada" };
     },
   };
-  return { repository, sessions, members, codes };
+  return { repository, sessions, codes };
 }
 
 const user = { id: "user_ada12345", email: "ada@example.org", name: "Ada" };

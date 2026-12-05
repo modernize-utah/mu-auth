@@ -1,13 +1,28 @@
 import {
   callbackAllowed,
+  canManageAccount,
   emailAllowed,
   hostAllowed,
   normalizeCallback,
   normalizeDomain,
+  preferredManagedTenantId,
 } from "@/server/accounts/account-policy";
 import { ValidationError } from "@/server/tenancy/errors";
 
 describe("account policy", () => {
+  it("treats owner and admin as the people who manage an account", () => {
+    expect(canManageAccount("owner")).toBe(true);
+    expect(canManageAccount("admin")).toBe(true);
+    expect(canManageAccount("member")).toBe(false);
+    expect(
+      preferredManagedTenantId([
+        { tenantId: "tenant_signedin", role: "member" },
+        { tenantId: "tenant_created", role: "owner" },
+      ]),
+    ).toBe("tenant_created");
+    expect(preferredManagedTenantId([{ tenantId: "tenant_signedin", role: "member" }])).toBeNull();
+  });
+
   it("allows every email when the allowlist is empty and only listed emails otherwise", () => {
     expect(emailAllowed([], "Person@Example.org")).toBe(true);
     expect(emailAllowed(["person@example.org"], "Person@Example.org")).toBe(true);

@@ -68,8 +68,6 @@ export type DirectoryUser = { id: string; email: string; name: string };
 
 export type OauthRepository = {
   findAccountByClientId(clientId: string): Promise<OauthAccount | null>;
-  findMembership(accountId: string, userId: string): Promise<{ role: string } | null>;
-  addMembership(accountId: string, userId: string): Promise<void>;
   createSession(input: {
     accountId: string;
     userId: string;
@@ -179,10 +177,6 @@ export function createOauthService(
       }
       if (!emailAllowed(account.allowlist, user.email)) {
         return fail("access_denied", "This email is not allowed to access the account", 403);
-      }
-      const membership = await repository.findMembership(account.id, user.id);
-      if (!membership) {
-        await repository.addMembership(account.id, user.id);
       }
       const createdAt = now();
       const session = await repository.createSession({

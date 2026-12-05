@@ -4,6 +4,7 @@ import { createId, withScope } from "@/server/db/scoped";
 import { generateApiKey } from "@/server/auth/credentials";
 import { createAccountIds } from "@/server/accounts/account-service";
 import { defaultEnabledProviders } from "@/lib/providers";
+import { canManageAccount, preferredManagedTenantId } from "@/server/accounts/account-policy";
 import { personalTenantSlug } from "@/server/tenancy/tenant-id";
 
 type TenantRecord = {
@@ -88,15 +89,15 @@ export async function ensureTenant(input: { slug: string; name: string; descript
 
 export async function findTenantIdForUser(userId: string): Promise<string | null> {
   return withScope({ type: "user", userId }, async (db) => {
-    const membership = await db.membership.findFirst({ where: { userId } });
-    return membership?.tenantId ?? null;
+    const memberships = await db.membership.findMany({ where: { userId } });
+    return preferredManagedTenantId(memberships);
   });
 }
 
 export async function confirmMembership(userId: string, tenantId: string): Promise<boolean> {
   return withScope({ type: "tenant", tenantId }, async (db) => {
     const membership = await db.membership.findFirst({ where: { userId } });
-    return Boolean(membership);
+    return canManageAccount(membership?.role);
   });
 }
 
