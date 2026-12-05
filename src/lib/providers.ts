@@ -113,7 +113,3 @@ export function providerConnectionLabel(providerId: string): string {
   const match = SOCIAL_PROVIDERS.find((item) => item.provider === providerId);
   return match?.label ?? providerId;
 }
-
-export function defaultEnabledProviders(): Authenticator[] {
-  return [...LOCAL_AUTHENTICATORS];
-}

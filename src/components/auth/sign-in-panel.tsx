@@ -279,7 +279,7 @@ export function SignInPanel({
               ) : null}
             </Tabs>
           ) : (
-            <p className="text-sm text-muted-foreground">This application has not enabled a sign-in method yet.</p>
+            <p className="text-sm text-muted-foreground">Sign-in is not available right now.</p>
           )}
           {social.map((provider) => (
             <Button

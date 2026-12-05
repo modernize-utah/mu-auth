@@ -4,7 +4,6 @@ export const TENANT_TABLES = [
   "api_keys",
   "notes",
   "file_assets",
-  "account_providers",
   "account_domains",
   "account_callbacks",
   "account_allowlist",

@@ -3,7 +3,6 @@ import type { TenantBrand } from "@/lib/brand";
 import { createId, withScope } from "@/server/db/scoped";
 import { generateApiKey } from "@/server/auth/credentials";
 import { createAccountIds } from "@/server/accounts/account-service";
-import { defaultEnabledProviders } from "@/lib/providers";
 import { canManageAccount, preferredManagedTenantId } from "@/server/accounts/account-policy";
 import { personalTenantSlug } from "@/server/tenancy/tenant-id";
 
@@ -53,24 +52,6 @@ export async function provisionTenant(input: { slug: string; name: string; descr
   return id;
 }
 
-export async function seedAccountProviders(tenantId: string) {
-  await withScope({ type: "tenant", tenantId }, async (db) => {
-    const existing = await db.accountProvider.findMany();
-    if (existing.length > 0) {
-      return;
-    }
-    const enabled = new Set(defaultEnabledProviders());
-    await db.accountProvider.createMany({
-      data: [...enabled].map((provider) => ({
-        id: createId("prov"),
-        tenantId,
-        provider,
-        enabled: true,
-      })),
-    });
-  });
-}
-
 export async function ensureTenant(input: { slug: string; name: string; description?: string }) {
   const existing = await findTenantIdBySlug(input.slug);
   if (existing) {
@@ -113,7 +94,6 @@ export async function ensurePersonalTenant(user: { id: string; email: string; na
     description: "Personal account",
   });
   await addMembership(tenantId, user.id, "owner");
-  await seedAccountProviders(tenantId);
   return tenantId;
 }
 

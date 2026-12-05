@@ -25,7 +25,7 @@ export async function loadSignInContext(search: {
   let title = "Modernize Utah";
   let description = "Sign in once, then use that identity across Modernize Utah applications.";
   let imageUrl: string | null = null;
-  let methods: Authenticator[] = [...LOCAL_AUTHENTICATORS];
+  const methods: Authenticator[] = [...LOCAL_AUTHENTICATORS];
 
   if (clientId && hasDatabase()) {
     const account = await findPublicClient(clientId).catch(() => null);
@@ -33,17 +33,14 @@ export async function loadSignInContext(search: {
       title = account.title;
       description = account.description || `Sign in to ${account.title}.`;
       imageUrl = accountImageSrc(account.imageUrl, account.id);
-      methods = account.providers;
     }
   }
 
-  const social = configuredSocialProviders()
-    .filter((item) => !clientId || methods.includes(item.authenticator))
-    .map((item) => ({
-      authenticator: item.authenticator,
-      provider: item.provider,
-      label: item.label,
-    }));
+  const social = configuredSocialProviders().map((item) => ({
+    authenticator: item.authenticator,
+    provider: item.provider,
+    label: item.label,
+  }));
 
   return { configured, title, description, imageUrl, returnTo, clientId, methods, social };
 }

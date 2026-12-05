@@ -22,7 +22,6 @@ const CHILD_MODELS = new Set([
   "Membership",
   "ApiKey",
   "FileAsset",
-  "AccountProvider",
   "AccountDomain",
   "AccountCallback",
   "AccountAllowlist",

@@ -9,7 +9,6 @@ type ConfigBody = {
   title: string;
   description?: string;
   imageUrl?: string | null;
-  providers: string[];
   domains?: string[];
   callbacks?: string[];
   allowlist?: string[];
@@ -41,7 +40,7 @@ function isConfigBody(value: unknown): value is ConfigBody {
     return false;
   }
   const body = value as ConfigBody;
-  return typeof body.title === "string" && Array.isArray(body.providers);
+  return typeof body.title === "string";
 }
 
 async function readConfig(request: Request): Promise<{ body: ConfigBody; file?: File } | Response> {
@@ -116,7 +115,6 @@ export async function PUT(request: Request, context: { params: Promise<{ account
       description: body.description ?? "",
       imageUrl: file ? null : body.imageUrl,
       resolveImageUrl: file ? () => uploadAccountImage(accountId, file) : undefined,
-      providers: body.providers,
       domains: body.domains ?? [],
       callbacks: body.callbacks ?? [],
       allowlist: body.allowlist ?? [],

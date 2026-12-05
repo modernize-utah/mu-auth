@@ -22,8 +22,6 @@ type Row = {
   description?: string;
   clientId?: string;
   clientSecretHash?: string | null;
-  provider?: string;
-  enabled?: boolean;
   domain?: string;
   url?: string;
   email?: string;
@@ -51,6 +49,7 @@ export type ScopedClient = {
     findFirst: (args?: object) => Promise<Row | null>;
     create: (args: { data: Record<string, unknown> }) => Promise<Row>;
     updateMany: (args: { where?: object; data: Record<string, unknown> }) => Promise<unknown>;
+    deleteMany: (args: { where?: object }) => Promise<unknown>;
   };
   note: {
     findMany: (args?: object) => Promise<Row[]>;
@@ -68,11 +67,6 @@ export type ScopedClient = {
   };
   fileAsset: {
     create: (args: { data: Record<string, unknown> }) => Promise<unknown>;
-  };
-  accountProvider: {
-    findMany: (args?: object) => Promise<Row[]>;
-    createMany: (args: { data: Record<string, unknown>[] }) => Promise<unknown>;
-    deleteMany: (args: { where?: object }) => Promise<unknown>;
   };
   accountDomain: {
     findMany: (args?: object) => Promise<Row[]>;
@@ -94,6 +88,7 @@ export type ScopedClient = {
     findFirst: (args?: object) => Promise<Row | null>;
     create: (args: { data: Record<string, unknown> }) => Promise<Row>;
     updateMany: (args: { where?: object; data: Record<string, unknown> }) => Promise<{ count: number }>;
+    deleteMany: (args: { where?: object }) => Promise<unknown>;
   };
   oauthCode: {
     findFirst: (args?: object) => Promise<Row | null>;

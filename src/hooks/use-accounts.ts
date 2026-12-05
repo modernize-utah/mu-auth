@@ -2,7 +2,6 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
-import type { Authenticator } from "@/lib/providers";
 
 export type PortalAccount = {
   id: string;
@@ -11,7 +10,6 @@ export type PortalAccount = {
   description: string;
   imageUrl: string | null;
   clientId: string;
-  providers: Authenticator[];
   domains: string[];
   callbacks: string[];
   allowlist: string[];
@@ -109,7 +107,6 @@ export function useUpdateAccount(accountId: string) {
               title: input.title,
               description: input.description,
               imageUrl: input.imageUrl,
-              providers: input.providers,
               domains: input.domains,
               callbacks: input.callbacks,
               allowlist: input.allowlist,

@@ -25,7 +25,6 @@ model Tenant {
   apiKeys                ApiKey[]
   notes                  Note[]
   files                  FileAsset[]
-  providers              AccountProvider[]
   domains                AccountDomain[]
   callbacks              AccountCallback[]
   allowlist              AccountAllowlist[]
@@ -189,18 +188,6 @@ model Passkey {
   @@index([userId])
   @@index([credentialID])
   @@map("passkey")
-}
-
-model AccountProvider {
-  id       String  @id
-  tenantId String  @map("tenant_id")
-  provider String
-  enabled  Boolean @default(false)
-  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@unique([tenantId, provider])
-  @@index([tenantId])
-  @@map("account_providers")
 }
 
 model AccountDomain {

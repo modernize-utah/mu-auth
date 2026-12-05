@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
+import { PublicFooter } from "@/components/layout/legal-article";
 import { PublicFrameFallback, PublicHeader } from "@/components/layout/public-header";
 import { Button } from "@/components/ui/button";
 import { readPublicSession } from "@/server/auth/public-session";
@@ -31,6 +32,7 @@ async function HomeScreen() {
       <main id="main" className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 py-16 md:px-6">
         {intro}
       </main>
+      <PublicFooter />
     </>
   );
 }

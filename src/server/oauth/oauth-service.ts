@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
+import { isAuthenticator } from "@/lib/providers";
 import {
   callbackAllowed,
   emailAllowed,
   normalizeCallback,
-  providerEnabled,
 } from "@/server/accounts/account-policy";
 import { safeEqual, sha256 } from "@/server/oauth/hash";
 import { signJwt, verifyJwt, type AccessClaims } from "@/server/oauth/jwt";
@@ -23,7 +23,6 @@ export type OauthAccount = {
   clientId: string;
   clientSecretHash: string | null;
   title: string;
-  providers: string[];
   domains: string[];
   callbacks: string[];
   allowlist: string[];
@@ -172,8 +171,8 @@ export function createOauthService(
       if (!callbackAllowed(account.callbacks, account.domains, request.redirectUri)) {
         return fail("invalid_request", "redirect_uri is not registered for this account");
       }
-      if (!providerEnabled(account.providers, authenticator)) {
-        return fail("access_denied", "This account does not allow that sign-in method", 403);
+      if (!isAuthenticator(authenticator)) {
+        return fail("invalid_request", "Unknown sign-in method");
       }
       if (!emailAllowed(account.allowlist, user.email)) {
         return fail("access_denied", "This email is not allowed to access the account", 403);

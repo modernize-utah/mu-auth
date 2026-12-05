@@ -9,6 +9,7 @@ import { magicLink } from "better-auth/plugins/magic-link";
 import { username } from "better-auth/plugins/username";
 import { configuredSocialProviders, trustedOAuthProviderIds } from "@/lib/providers";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { publishMagicMailLink } from "@/server/auth/magic-mail";
 import { sendAuthEmail } from "@/server/auth/mailer";
 import { getPrisma } from "@/server/db/client";
 import { ensurePersonalTenant, findTenantIdForUser } from "@/server/db/records";
@@ -175,10 +176,11 @@ function buildAuth() {
       magicLink({
         storeToken: "hashed",
         sendMagicLink: async ({ email, url }) => {
+          const link = await publishMagicMailLink(url);
           await sendAuthEmail({
             to: email,
             subject: "Your sign-in link",
-            text: `Open this link to sign in. It expires in 5 minutes.\n\n${url}`,
+            text: `Open this link to sign in. It expires in 5 minutes.\n\n${link}`,
           });
         },
       }),

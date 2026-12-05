@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
+import { PublicFooter } from "@/components/layout/legal-article";
 import { PublicFrameFallback, PublicHeader } from "@/components/layout/public-header";
 import { readPublicSession } from "@/server/auth/public-session";
 
@@ -48,6 +49,7 @@ async function DocumentationScreen() {
       <main id="main" className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-12 md:px-6 md:py-16">
         {content}
       </main>
+      <PublicFooter />
     </>
   );
 }
@@ -83,7 +85,7 @@ function DocumentationContent() {
                 Create an identity at <Link href="/sign-up">sign-up</Link>, then return through{" "}
                 <Link href="/sign-in">sign-in</Link>. The first sign-up also creates a personal account.
               </p>
-              <p>An application chooses which of these methods appear:</p>
+              <p>These methods are available for every application:</p>
               <ul>
                 <li>Username and password</li>
                 <li>Email and password. A password is 12 to 128 characters.</li>
@@ -91,11 +93,7 @@ function DocumentationContent() {
                 <li>Magic link</li>
                 <li>Google, Facebook, Instagram, X, Apple, LinkedIn, and GitHub</li>
               </ul>
-              <p>
-                A social button appears when that provider is enabled for the application and this portal has
-                credentials for it. A new application starts with username and password, email and password, email
-                code, and magic link.
-              </p>
+              <p>A social button appears when this portal has credentials for that provider.</p>
               <p>
                 When an application sends you here, confirm <strong>Continue</strong>. That confirmation applies to
                 that application only. Signing in to a second application leaves the first session in place. From the
@@ -109,7 +107,7 @@ function DocumentationContent() {
                 <li>Sign in and open Accounts.</li>
                 <li>Create an account with an app title, a slug, and an optional description and image.</li>
                 <li>Copy the client id and client secret from the dialog. Download the JSON file if you want the same values plus the authorize and token URLs.</li>
-                <li>Save the approved domains, callback URLs, sign-in methods, and email allowlist.</li>
+                <li>Save the approved domains, callback URLs, and email allowlist.</li>
               </ol>
               <p>
                 The slug uses lowercase letters, numbers, and hyphens, starts and ends with a letter or number, and is
@@ -140,8 +138,7 @@ function DocumentationContent() {
               <p>
                 Leave the email allowlist empty to admit every address. Add addresses to admit only those people. The
                 comparison is case-insensitive. A successful sign-in creates a session for that application and does
-                not give the person the application account. Enable at least one sign-in method. An owner or admin can
-                change this configuration.
+                not give the person the application account. An owner or admin can change this configuration.
               </p>
             </Section>
 
@@ -239,7 +236,7 @@ window.location.assign(url);`}</CodeBlock>
                 it is issued.
               </p>
               <p>
-                If the application refuses that email or that sign-in method, the callback receives{" "}
+                If the application refuses that email, the callback receives{" "}
                 <code>error=access_denied</code>, <code>error_description</code>, and the original <code>state</code>.
                 An unknown client or a callback that is not registered stays on the portal, so the application can trust
                 a redirect only when <code>redirect_uri</code> was saved in advance.

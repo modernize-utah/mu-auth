@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { defaultEnabledProviders, type Authenticator } from "@/lib/providers";
 import {
   normalizeAllowlistEmail,
   canManageAccount,
@@ -7,7 +6,6 @@ import {
   normalizeDescription,
   normalizeDomain,
   normalizeImageUrl,
-  normalizeProviderList,
   normalizeTitle,
 } from "@/server/accounts/account-policy";
 import { sha256 } from "@/server/oauth/hash";
@@ -23,7 +21,6 @@ export type AccountRecord = {
   imageUrl: string | null;
   clientId: string;
   clientSecretHash: string | null;
-  providers: Authenticator[];
   domains: string[];
   callbacks: string[];
   allowlist: string[];
@@ -44,7 +41,6 @@ export type AccountRepository = {
     clientId: string;
     clientSecretHash: string | null;
     ownerUserId: string;
-    providers: Authenticator[];
   }): Promise<void>;
   findForMember(accountId: string, userId: string): Promise<AccountRecord | null>;
   listForUser(userId: string): Promise<PublicAccount[]>;
@@ -54,7 +50,6 @@ export type AccountRepository = {
       title: string;
       description: string;
       imageUrl: string | null;
-      providers: Authenticator[];
       domains: string[];
       callbacks: string[];
       allowlist: string[];
@@ -73,7 +68,6 @@ function toPublic(account: AccountRecord): PublicAccount {
     description: account.description,
     imageUrl: account.imageUrl,
     clientId: account.clientId,
-    providers: account.providers,
     domains: account.domains,
     callbacks: account.callbacks,
     allowlist: account.allowlist,
@@ -120,7 +114,6 @@ export function createAccountService(
           throw new ValidationError("Image URL must be an https URL");
         }
       }
-      const providers = defaultEnabledProviders();
       await repository.create({
         id: generated.id,
         slug: input.slug,
@@ -130,7 +123,6 @@ export function createAccountService(
         clientId: generated.clientId,
         clientSecretHash: sha256(generated.clientSecret),
         ownerUserId: userId,
-        providers,
       });
       return {
         id: generated.id,
@@ -139,7 +131,6 @@ export function createAccountService(
         description,
         imageUrl,
         clientId: generated.clientId,
-        providers,
         domains: [],
         callbacks: [],
         allowlist: [],
@@ -173,7 +164,6 @@ export function createAccountService(
         description: string;
         imageUrl?: string | null;
         resolveImageUrl?: (accountId: string) => Promise<string>;
-        providers: string[];
         domains: string[];
         callbacks: string[];
         allowlist: string[];
@@ -192,7 +182,6 @@ export function createAccountService(
       if (input.resolveImageUrl && input.imageUrl?.trim()) {
         throw new ValidationError("Choose an image URL or an upload");
       }
-      const providers = normalizeProviderList(input.providers);
       const domains = [...new Set(input.domains.map(normalizeDomain))];
       const callbacks = [...new Set(input.callbacks.map(normalizeCallback))];
       const allowlist = [...new Set(input.allowlist.map(normalizeAllowlistEmail))];
@@ -220,7 +209,6 @@ export function createAccountService(
         title,
         description,
         imageUrl,
-        providers,
         domains,
         callbacks,
         allowlist,
@@ -232,7 +220,6 @@ export function createAccountService(
           title,
           description,
           imageUrl,
-          providers,
           domains,
           callbacks,
           allowlist,

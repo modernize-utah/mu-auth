@@ -8,7 +8,6 @@ function asAccount(row: {
   name: string;
   clientId?: string;
   clientSecretHash?: string | null;
-  providers: string[];
   domains: string[];
   callbacks: string[];
   allowlist: string[];
@@ -18,7 +17,6 @@ function asAccount(row: {
     clientId: row.clientId ?? "",
     clientSecretHash: row.clientSecretHash ?? null,
     title: row.name,
-    providers: row.providers,
     domains: row.domains,
     callbacks: row.callbacks,
     allowlist: row.allowlist,
@@ -31,8 +29,7 @@ async function accountDetails(accountId: string, includeSecret: boolean) {
     if (!tenant) {
       return null;
     }
-    const [providers, domains, callbacks, allowlist] = await Promise.all([
-      db.accountProvider.findMany(),
+    const [domains, callbacks, allowlist] = await Promise.all([
       db.accountDomain.findMany(),
       db.accountCallback.findMany(),
       db.accountAllowlist.findMany(),
@@ -42,7 +39,6 @@ async function accountDetails(accountId: string, includeSecret: boolean) {
       name: tenant.name,
       clientId: tenant.clientId,
       clientSecretHash: includeSecret ? tenant.clientSecretHash : null,
-      providers: providers.flatMap((row) => (row.enabled && row.provider ? [row.provider] : [])),
       domains: domains.flatMap((row) => (row.domain ? [row.domain] : [])),
       callbacks: callbacks.flatMap((row) => (row.url ? [row.url] : [])),
       allowlist: allowlist.flatMap((row) => (row.email ? [row.email] : [])),
@@ -311,15 +307,11 @@ export async function findPublicClient(clientId: string) {
   if (!tenant?.id) {
     return null;
   }
-  const providers = await withScope({ type: "tenant", tenantId: tenant.id }, async (db) => {
-    return db.accountProvider.findMany();
-  });
   return {
     id: tenant.id,
     title: tenant.name,
     description: tenant.description ?? "",
     imageUrl: tenant.logoUrl,
     clientId: tenant.clientId ?? clientId,
-    providers: providers.flatMap((row) => (row.enabled && row.provider && isAuthenticator(row.provider) ? [row.provider] : [])),
   };
 }

@@ -19,7 +19,6 @@ import {
   privateBlobPathname,
   publicBlobPathname,
 } from "@/lib/account-image";
-import { AUTHENTICATORS, AUTHENTICATOR_LABELS, type Authenticator } from "@/lib/providers";
 
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
@@ -53,7 +52,6 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
   const [imageError, setImageError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const previewRef = useRef<string | null>(null);
-  const [providers, setProviders] = useState<Authenticator[]>([]);
   const [domains, setDomains] = useState("");
   const [callbacks, setCallbacks] = useState("");
   const [allowlist, setAllowlist] = useState("");
@@ -106,7 +104,6 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
     }
     previewRef.current = null;
     setPreviewUrl(null);
-    setProviders(current.providers);
     setDomains(current.domains.join("\n"));
     setCallbacks(current.callbacks.join("\n"));
     setAllowlist(current.allowlist.join("\n"));
@@ -140,7 +137,6 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
         title: current.title,
         description: current.description,
         imageUrl: current.imageUrl,
-        providers: current.providers,
         domains: current.domains,
         callbacks: current.callbacks,
         allowlist: current.allowlist,
@@ -213,7 +209,7 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
         <CardHeader>
           <CardTitle>Application</CardTitle>
           <CardDescription>
-            Choose the sign-in methods, approved domains, callback URLs, and an optional email allowlist.
+            Choose the approved domains, callback URLs, and an optional email allowlist.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -239,7 +235,6 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
                 description,
                 imageUrl: replacingImage ? null : imageUrl || null,
                 image: replacingImage ? imageFile : null,
-                providers,
                 domains: lines(domains),
                 callbacks: lines(callbacks),
                 allowlist: lines(allowlist),
@@ -335,25 +330,6 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
                   {imageError}
                 </p>
               ) : null}
-            </fieldset>
-            <fieldset className="flex flex-col gap-2" disabled={!canEdit}>
-              <legend className="text-sm font-medium">Sign-in methods</legend>
-              {AUTHENTICATORS.map((authenticator) => (
-                <label key={authenticator} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={providers.includes(authenticator)}
-                    onChange={(event) => {
-                      setProviders((currentProviders) =>
-                        event.target.checked
-                          ? [...currentProviders, authenticator]
-                          : currentProviders.filter((item) => item !== authenticator),
-                      );
-                    }}
-                  />
-                  {AUTHENTICATOR_LABELS[authenticator]}
-                </label>
-              ))}
             </fieldset>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="config-domains">Approved domains</Label>

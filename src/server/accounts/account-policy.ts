@@ -1,9 +1,4 @@
 import { sanitizeLogoUrl } from "@/lib/brand";
-import {
-  AUTHENTICATORS,
-  isAuthenticator,
-  type Authenticator,
-} from "@/lib/providers";
 import { ValidationError } from "@/server/tenancy/errors";
 
 const HOSTNAME = /^(?:localhost|xn--[a-z0-9-]+|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)$/;
@@ -78,22 +73,6 @@ export function normalizeAllowlistEmail(value: string): string {
   return email;
 }
 
-export function normalizeProviderList(values: readonly string[]): Authenticator[] {
-  const unique: Authenticator[] = [];
-  for (const value of values) {
-    if (!isAuthenticator(value)) {
-      throw new ValidationError("Unknown authentication provider");
-    }
-    if (!unique.includes(value)) {
-      unique.push(value);
-    }
-  }
-  if (unique.length === 0) {
-    throw new ValidationError("Enable at least one way to sign in");
-  }
-  return unique;
-}
-
 export function emailAllowed(allowlist: readonly string[], email: string): boolean {
   if (allowlist.length === 0) {
     return true;
@@ -133,12 +112,3 @@ export function preferredManagedTenantId(
   const managed = memberships.filter((row) => row.tenantId && canManageAccount(row.role));
   return managed.find((row) => row.role === "owner")?.tenantId ?? managed[0]?.tenantId ?? null;
 }
-
-export function providerEnabled(
-  enabled: readonly string[],
-  authenticator: string,
-): authenticator is Authenticator {
-  return isAuthenticator(authenticator) && enabled.includes(authenticator);
-}
-
-export const ALL_AUTHENTICATORS: readonly Authenticator[] = AUTHENTICATORS;

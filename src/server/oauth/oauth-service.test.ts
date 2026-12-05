@@ -16,7 +16,6 @@ function account(overrides: Partial<OauthAccount> = {}): OauthAccount {
     clientId: "muc_clockedinclientid1",
     clientSecretHash: null,
     title: "Clocked In",
-    providers: ["email-password", "google"],
     domains: ["example.org"],
     callbacks: ["https://app.example.org/callback"],
     allowlist: [],
@@ -149,10 +148,8 @@ describe("oauth service", () => {
     }
   });
 
-  it("rejects an email outside the allowlist and a disabled provider", async () => {
-    const { repository } = memoryOauth([
-      account({ allowlist: ["member@example.org"], providers: ["magic-link"] }),
-    ]);
+  it("rejects an email outside the allowlist and accepts any known sign-in method", async () => {
+    const { repository } = memoryOauth([account({ allowlist: ["member@example.org"] })]);
     const service = createOauthService(repository, { secret: SECRET, issuer: ISSUER });
     const request = {
       responseType: "code" as const,
@@ -166,8 +163,10 @@ describe("oauth service", () => {
     };
     const denied = await service.authorize(request, user, "magic-link");
     expect(denied.ok).toBe(false);
-    const provider = await service.authorize(request, { ...user, email: "member@example.org" }, "email-password");
-    expect(provider.ok).toBe(false);
+    const allowed = await service.authorize(request, { ...user, email: "member@example.org" }, "email-password");
+    expect(allowed.ok).toBe(true);
+    const unknown = await service.authorize(request, { ...user, email: "member@example.org" }, "sms");
+    expect(unknown.ok).toBe(false);
   });
 
   it("rotates refresh tokens and revokes the family when a used token is presented again", async () => {

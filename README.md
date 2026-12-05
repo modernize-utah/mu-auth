@@ -1,6 +1,6 @@
 # Modernize Utah authentication portal
 
-Shared sign-in for Modernize Utah applications. People create one identity here. Each application is an account with its own providers, approved domains, callback URLs, and sessions.
+Shared sign-in for Modernize Utah applications. People create one identity here. Each application is an account with its own approved domains, callback URLs, and sessions.
 
 Applications sign users in with the OAuth 2.1 authorization-code flow. PKCE S256 is required. Access tokens and ID tokens are HS256 JWTs. Refresh tokens rotate, and reuse revokes that session.
 

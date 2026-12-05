@@ -14,7 +14,6 @@ const account = {
   description: "A draft",
   imageUrl: null,
   clientId: "muc_xAcqAfIeT07P5Ei-RTDRf0zr",
-  providers: ["email-password"],
   domains: [],
   callbacks: [],
   allowlist: [],
@@ -50,6 +49,7 @@ describe("AccountSettingsView credentials", () => {
 
     expect(await screen.findByLabelText("Client ID")).toHaveValue(account.clientId);
     expect(screen.queryByLabelText("Client secret")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Sign-in methods" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Copy Client ID" }));
     expect(writeText).toHaveBeenCalledWith(account.clientId);
     expect(await screen.findByRole("button", { name: "Client ID copied" })).toBeInTheDocument();
@@ -84,7 +84,9 @@ describe("AccountSettingsView credentials", () => {
     expect(within(dialog).getByLabelText("Client secret")).toHaveValue("mus_new_secret");
     expect(within(dialog).getByText(/you will not see this secret again/i)).toBeInTheDocument();
     const put = (global.fetch as jest.Mock).mock.calls.find((call) => call[1]?.method === "PUT");
-    expect(JSON.parse(put[1].body)).toMatchObject({ title: account.title, rotateSecret: true });
+    const saved = JSON.parse(put[1].body);
+    expect(saved).toMatchObject({ title: account.title, rotateSecret: true });
+    expect(saved).not.toHaveProperty("providers");
     expect(sessionStorage.getItem(`mu-auth:client-secret:${account.id}`)).toBe("mus_new_secret");
 
     await user.click(within(dialog).getByRole("button", { name: "Download JSON" }));

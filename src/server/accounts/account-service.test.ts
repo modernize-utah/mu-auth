@@ -14,7 +14,6 @@ function memoryRepository() {
         imageUrl: input.imageUrl,
         clientId: input.clientId,
         clientSecretHash: input.clientSecretHash,
-        providers: input.providers,
         domains: [],
         callbacks: [],
         allowlist: [],
@@ -47,7 +46,6 @@ function memoryRepository() {
         title: input.title,
         description: input.description,
         imageUrl: input.imageUrl,
-        providers: input.providers,
         domains: input.domains,
         callbacks: input.callbacks,
         allowlist: input.allowlist,
@@ -74,7 +72,6 @@ describe("account service", () => {
     });
     expect(created.clientSecret).toBe("mus_secret_value_once");
     expect(created.role).toBe("owner");
-    expect(created.providers).toEqual(["username-password", "email-password", "otp", "magic-link"]);
     expect(accounts.get("tenant_clockedin")?.clientSecretHash).not.toBe("mus_secret_value_once");
     expect(await service.get("user_other99", "tenant_clockedin")).toBeNull();
   });
@@ -142,7 +139,6 @@ describe("account service", () => {
             imageUrl: null,
             clientId: "muc_memberclientid1234",
             clientSecretHash: null,
-            providers: ["email-password"],
             domains: [],
             callbacks: [],
             allowlist: [],
@@ -157,7 +153,6 @@ describe("account service", () => {
           imageUrl: null,
           clientId: "muc_otherclientid12345",
           clientSecretHash: null,
-          providers: ["email-password"],
           domains: [],
           callbacks: [],
           allowlist: [],
@@ -171,7 +166,6 @@ describe("account service", () => {
       service.update("user_member1", "tenant_member1", {
         title: "Changed",
         description: "",
-        providers: ["email-password"],
         domains: [],
         callbacks: [],
         allowlist: [],
@@ -200,7 +194,6 @@ describe("account service", () => {
             description: "",
             imageUrl: null,
             clientId: "muc_ownedclientid12345",
-            providers: ["email-password"],
             domains: [],
             callbacks: [],
             allowlist: [],
@@ -214,7 +207,6 @@ describe("account service", () => {
             description: "",
             imageUrl: null,
             clientId: "muc_signedclientid1234",
-            providers: ["email-password"],
             domains: [],
             callbacks: [],
             allowlist: [],
@@ -240,7 +232,6 @@ describe("account service", () => {
     const updated = await service.update("user_owner1", "tenant_clockedin", {
       title: "Clocked In",
       description: "Time tracking",
-      providers: ["email-password"],
       domains: [],
       callbacks: [],
       allowlist: [],
@@ -253,7 +244,6 @@ describe("account service", () => {
       service.update("user_owner1", "tenant_clockedin", {
         title: "Clocked In",
         description: "Time tracking",
-        providers: ["email-password"],
         domains: [],
         callbacks: [],
         allowlist: [],
@@ -267,7 +257,6 @@ describe("account service", () => {
       service.update("user_owner1", "tenant_clockedin", {
         title: "Clocked In",
         description: "Time tracking",
-        providers: ["email-password"],
         domains: [],
         callbacks: [],
         allowlist: [],

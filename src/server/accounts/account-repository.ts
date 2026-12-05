@@ -1,15 +1,8 @@
 import { canManageAccount } from "@/server/accounts/account-policy";
-import { isAuthenticator, type Authenticator } from "@/lib/providers";
 import type { AccountRecord, AccountRepository, PublicAccount } from "@/server/accounts/account-service";
 import { createId, withScope } from "@/server/db/scoped";
 
 type MembershipRow = { tenantId?: string; userId?: string; role?: string };
-
-function providersFrom(rows: Array<{ provider?: string; enabled?: boolean }>): Authenticator[] {
-  return rows.flatMap((row) =>
-    row.enabled && row.provider && isAuthenticator(row.provider) ? [row.provider] : [],
-  );
-}
 
 async function readAccount(accountId: string, role: AccountRecord["role"]): Promise<AccountRecord | null> {
   return withScope({ type: "tenant", tenantId: accountId }, async (db) => {
@@ -17,8 +10,7 @@ async function readAccount(accountId: string, role: AccountRecord["role"]): Prom
     if (!tenant) {
       return null;
     }
-    const [providers, domains, callbacks, allowlist] = await Promise.all([
-      db.accountProvider.findMany(),
+    const [domains, callbacks, allowlist] = await Promise.all([
       db.accountDomain.findMany(),
       db.accountCallback.findMany(),
       db.accountAllowlist.findMany(),
@@ -31,7 +23,6 @@ async function readAccount(accountId: string, role: AccountRecord["role"]): Prom
       imageUrl: tenant.logoUrl,
       clientId: tenant.clientId ?? "",
       clientSecretHash: tenant.clientSecretHash ?? null,
-      providers: providersFrom(providers),
       domains: domains.flatMap((row) => (row.domain ? [row.domain] : [])),
       callbacks: callbacks.flatMap((row) => (row.url ? [row.url] : [])),
       allowlist: allowlist.flatMap((row) => (row.email ? [row.email] : [])),
@@ -66,14 +57,6 @@ export function createAccountRepository(): AccountRepository {
       await withScope({ type: "tenant", tenantId: input.id }, async (db) => {
         await db.membership.create({
           data: { id: createId("member"), tenantId: input.id, userId: input.ownerUserId, role: "owner" },
-        });
-        await db.accountProvider.createMany({
-          data: input.providers.map((provider) => ({
-            id: createId("prov"),
-            tenantId: input.id,
-            provider,
-            enabled: true,
-          })),
         });
       });
     },
@@ -111,7 +94,6 @@ export function createAccountRepository(): AccountRepository {
           description: account.description,
           imageUrl: account.imageUrl,
           clientId: account.clientId,
-          providers: account.providers,
           domains: account.domains,
           callbacks: account.callbacks,
           allowlist: account.allowlist,
@@ -133,20 +115,9 @@ export function createAccountRepository(): AccountRepository {
             ...(input.clientSecretHash === undefined ? {} : { clientSecretHash: input.clientSecretHash }),
           },
         });
-        await db.accountProvider.deleteMany({ where: {} });
         await db.accountDomain.deleteMany({ where: {} });
         await db.accountCallback.deleteMany({ where: {} });
         await db.accountAllowlist.deleteMany({ where: {} });
-        if (input.providers.length > 0) {
-          await db.accountProvider.createMany({
-            data: input.providers.map((provider) => ({
-              id: createId("prov"),
-              tenantId: accountId,
-              provider,
-              enabled: true,
-            })),
-          });
-        }
         if (input.domains.length > 0) {
           await db.accountDomain.createMany({
             data: input.domains.map((domain) => ({ id: createId("dom"), tenantId: accountId, domain })),
