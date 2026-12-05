@@ -14,6 +14,7 @@ const links = [
   { href: "/app/directory", label: "Directory" },
   { href: "/app/sessions", label: "Sessions" },
   { href: "/app/profile", label: "Profile" },
+  { href: "/documentation", label: "Documentation" },
 ];
 
 function currentLink(pathname: string, href: string) {

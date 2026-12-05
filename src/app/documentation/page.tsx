@@ -1,6 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PublicHeader } from "@/components/layout/public-header";
+import { AppShell } from "@/components/layout/app-shell";
+import { PublicFrameFallback, PublicHeader } from "@/components/layout/public-header";
+import { readPublicSession } from "@/server/auth/public-session";
 
 export const metadata: Metadata = {
   title: "Documentation",
@@ -19,11 +22,39 @@ const sections = [
   { id: "limits", title: "Limits" },
 ] as const;
 
+export const instant = false;
+
 export default function DocumentationPage() {
+  return (
+    <Suspense fallback={<PublicFrameFallback />}>
+      <DocumentationScreen />
+    </Suspense>
+  );
+}
+
+async function DocumentationScreen() {
+  const session = await readPublicSession();
+  const content = <DocumentationContent />;
+  if (session) {
+    return (
+      <AppShell>
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-10">{content}</div>
+      </AppShell>
+    );
+  }
   return (
     <>
       <PublicHeader />
       <main id="main" className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-12 md:px-6 md:py-16">
+        {content}
+      </main>
+    </>
+  );
+}
+
+function DocumentationContent() {
+  return (
+    <>
         <header className="flex max-w-2xl flex-col gap-4">
           <p className="text-sm font-medium text-muted-foreground">Documentation</p>
           <h1 className="text-4xl font-semibold tracking-tight text-balance">Use Modernize Utah sign-in</h1>
@@ -346,7 +377,6 @@ window.location.assign(url);`}</CodeBlock>
             </Section>
           </div>
         </div>
-      </main>
     </>
   );
 }
