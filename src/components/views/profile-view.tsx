@@ -1,6 +1,13 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { authClient } from "@/lib/auth-client";
+import { hasIdentityName, hasIdentityUsername } from "@/lib/identity";
 import { queryKeys } from "@/lib/query-keys";
 
 type ProfileResponse = {
@@ -11,6 +18,7 @@ type ProfileResponse = {
 };
 
 export function ProfileView() {
+  const queryClient = useQueryClient();
   const profile = useQuery({
     queryKey: queryKeys.profile,
     queryFn: async () => {
@@ -22,13 +30,31 @@ export function ProfileView() {
       return body;
     },
   });
+  const loaded = useRef(false);
+  const currentUsername = useRef("");
+  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [pending, setPending] = useState(false);
+  const user = profile.data?.user ?? null;
+
+  useEffect(() => {
+    if (!user || loaded.current) {
+      return;
+    }
+    loaded.current = true;
+    currentUsername.current = user.username ?? "";
+    setName(user.name);
+    setUsername(user.username ?? "");
+  }, [user]);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Your identity</h1>
         <p className="text-sm text-muted-foreground">
-          Provider connections stay on your user. An application session records which one you used for that account.
+          Update the name and username on this sign-in. Email and provider connections stay with the account.
         </p>
       </div>
       {profile.isPending ? <p>Loading profile</p> : null}
@@ -37,21 +63,129 @@ export function ProfileView() {
           {profile.error.message}
         </p>
       ) : null}
-      {profile.data?.user ? (
-        <div className="rounded-lg border border-border p-4">
-          <p className="font-medium">{profile.data.user.name}</p>
-          <p className="text-sm text-muted-foreground">
-            {profile.data.user.email}
-            {profile.data.user.username ? ` · ${profile.data.user.username}` : ""}
-          </p>
-          <h2 className="mt-4 text-sm font-medium">Connected providers</h2>
-          {profile.data.connections.length === 0 ? <p className="text-sm text-muted-foreground">None yet.</p> : null}
-          <ul className="mt-2 flex flex-col gap-1 text-sm">
-            {profile.data.connections.map((connection) => (
-              <li key={connection.providerId}>{connection.label}</li>
-            ))}
-          </ul>
-        </div>
+      {user ? (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>Profile</CardTitle>
+              <CardDescription>{user.email}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form
+                className="flex flex-col gap-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const trimmedName = name.trim();
+                  const trimmedUsername = username.trim();
+                  if (!hasIdentityName(trimmedName)) {
+                    setError("Name is required and must be 80 characters or fewer");
+                    setSaved(false);
+                    return;
+                  }
+                  if (!hasIdentityUsername(trimmedUsername)) {
+                    setError("Username must be 3 to 30 letters, numbers, dots, or underscores");
+                    setSaved(false);
+                    return;
+                  }
+                  setPending(true);
+                  setError(null);
+                  setSaved(false);
+                  void (async () => {
+                    if (trimmedUsername !== currentUsername.current) {
+                      const availability = await authClient.isUsernameAvailable({ username: trimmedUsername });
+                      if (availability.error) {
+                        setError(availability.error.message || "Could not check that username");
+                        setPending(false);
+                        return;
+                      }
+                      if (!availability.data?.available) {
+                        setError("That username is already taken");
+                        setPending(false);
+                        return;
+                      }
+                    }
+                    const result = await authClient.updateUser({
+                      name: trimmedName,
+                      username: trimmedUsername,
+                    });
+                    if (result.error) {
+                      setError(result.error.message || "Could not save your profile");
+                      setPending(false);
+                      return;
+                    }
+                    currentUsername.current = trimmedUsername;
+                    setName(trimmedName);
+                    setUsername(trimmedUsername);
+                    setSaved(true);
+                    setPending(false);
+                    await queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+                  })();
+                }}
+              >
+                {error ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {error}
+                  </p>
+                ) : null}
+                {saved ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Saved
+                  </p>
+                ) : null}
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="profile-name">Name</Label>
+                  <Input
+                    id="profile-name"
+                    autoComplete="name"
+                    required
+                    maxLength={80}
+                    value={name}
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      setSaved(false);
+                    }}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="profile-username">Username</Label>
+                  <Input
+                    id="profile-username"
+                    autoComplete="username"
+                    required
+                    minLength={3}
+                    maxLength={30}
+                    value={username}
+                    onChange={(event) => {
+                      setUsername(event.target.value);
+                      setSaved(false);
+                    }}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="profile-email">Email</Label>
+                  <Input id="profile-email" value={user.email} readOnly />
+                </div>
+                <Button type="submit" className="w-fit" disabled={pending}>
+                  Save
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Connected providers</CardTitle>
+              <CardDescription>These are the ways this identity can sign in.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {profile.data?.connections.length === 0 ? <p className="text-sm text-muted-foreground">None yet.</p> : null}
+              <ul className="flex flex-col gap-1 text-sm">
+                {profile.data?.connections.map((connection) => (
+                  <li key={connection.providerId}>{connection.label}</li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </>
       ) : null}
     </div>
   );
