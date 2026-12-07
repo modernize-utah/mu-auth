@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AuthScreenFallback } from "@/components/auth/auth-screen";
 import { SignInPanel } from "@/components/auth/sign-in-panel";
 import { loadSignInContext } from "@/server/auth/sign-in-context";
 
@@ -20,7 +21,7 @@ export default function SignInPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<main id="main" className="p-6">Loading sign-in</main>}>
+    <Suspense fallback={<AuthScreenFallback label="Loading sign-in" />}>
       <SignInGate searchParams={searchParams} />
     </Suspense>
   );

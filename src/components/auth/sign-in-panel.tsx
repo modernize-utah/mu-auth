@@ -3,16 +3,32 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AuthPolicies, AuthScreen, OrDivider, PortalMark, authControlClass, authSubmitClass } from "@/components/auth/auth-screen";
+import { SocialButtons, type SocialChoice } from "@/components/auth/social-buttons";
 import { SetupRequired } from "@/components/setup-required";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { authClient } from "@/lib/auth-client";
 import type { Authenticator } from "@/lib/providers";
 
 type AuthError = { message?: string } | null;
+type LocalMethod = "email" | "username" | "link" | "code";
+
+const methodOrder: Array<[Authenticator, LocalMethod]> = [
+  ["email-password", "email"],
+  ["username-password", "username"],
+  ["magic-link", "link"],
+  ["otp", "code"],
+];
+
+const methodLabels: Record<LocalMethod, string> = {
+  email: "Use email and password",
+  username: "Use a username",
+  link: "Email me a link",
+  code: "Email me a code",
+};
 
 function errorText(error: AuthError) {
   return error?.message || "Sign-in failed. Try again.";
@@ -24,6 +40,19 @@ function continuePath(authenticator: string, returnTo: string | null) {
     params.set("return_to", returnTo);
   }
   return `/auth/continue?${params.toString()}`;
+}
+
+function localMethods(methods: Authenticator[]): LocalMethod[] {
+  return methodOrder.filter(([id]) => methods.includes(id)).map(([, method]) => method);
+}
+
+function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+    </div>
+  );
 }
 
 export function SignInPanel({
@@ -43,9 +72,11 @@ export function SignInPanel({
   returnTo: string | null;
   clientId: string | null;
   methods: Authenticator[];
-  social: Array<{ authenticator: Authenticator; provider: string; label: string }>;
+  social: SocialChoice[];
 }) {
   const router = useRouter();
+  const available = localMethods(methods);
+  const [method, setMethod] = useState<LocalMethod>(available[0] ?? "email");
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -73,27 +104,43 @@ export function SignInPanel({
     router.push(continuePath(authenticator, returnTo));
   }
 
-  const tabs = [
-    methods.includes("email-password") ? { id: "email", label: "Email" } : null,
-    methods.includes("username-password") ? { id: "username", label: "Username" } : null,
-    methods.includes("otp") ? { id: "code", label: "Email code" } : null,
-    methods.includes("magic-link") ? { id: "link", label: "Magic link" } : null,
-  ].filter((tab) => tab !== null);
+  function chooseMethod(next: LocalMethod) {
+    setMethod(next);
+    setError(null);
+    setMessage(null);
+  }
+
+  function startSocial(provider: SocialChoice) {
+    begin();
+    void authClient.signIn
+      .social({
+        provider: provider.provider,
+        callbackURL: continuePath(provider.authenticator, returnTo),
+      })
+      .then((result) => {
+        if (result.error) {
+          setError(errorText(result.error));
+          setPending(false);
+        }
+      });
+  }
+
   const signUpHref = clientId
     ? `/sign-up?client_id=${encodeURIComponent(clientId)}${returnTo ? `&return_to=${encodeURIComponent(returnTo)}` : ""}`
     : "/sign-up";
+  const alternates = available.filter((item) => item !== method);
 
   return (
-    <main id="main" className="flex flex-1 items-center justify-center p-6">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          {imageUrl ? <img src={imageUrl} alt="" className="mb-2 h-12 w-12 rounded-md object-cover" /> : null}
+    <AuthScreen>
+      <Card className="w-full gap-0 rounded-2xl py-0 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.45)] ring-foreground/5">
+        <CardHeader className="justify-items-center px-5 pt-8 pb-2 text-center sm:px-8">
+          <PortalMark imageUrl={imageUrl} title={title} />
           <CardTitle>
-            <h1 className="text-base leading-snug font-medium">Sign in to {title}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-balance">Sign in to {title}</h1>
           </CardTitle>
-          <CardDescription>{description}</CardDescription>
+          <CardDescription className="text-balance">{description}</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="flex flex-col gap-4 px-5 pt-4 pb-6 sm:px-8">
           {error ? (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -104,215 +151,204 @@ export function SignInPanel({
               {message}
             </p>
           ) : null}
-          {tabs.length > 0 ? (
-            <Tabs defaultValue={tabs[0]?.id}>
-              <TabsList>
-                {tabs.map((tab) => (
-                  <TabsTrigger key={tab.id} value={tab.id}>
-                    {tab.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-              {methods.includes("email-password") ? (
-                <TabsContent value="email">
-                  <form
-                    className="flex flex-col gap-3 pt-3"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      begin();
-                      void authClient.signIn
-                        .email({ email, password, callbackURL: continuePath("email-password", returnTo) })
-                        .then((result) => finish(result, "email-password"));
-                    }}
-                  >
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="sign-in-email">Email</Label>
-                      <Input
-                        id="sign-in-email"
-                        type="email"
-                        autoComplete="email"
-                        required
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="sign-in-password">Password</Label>
-                      <Input
-                        id="sign-in-password"
-                        type="password"
-                        autoComplete="current-password"
-                        minLength={12}
-                        required
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                      />
-                    </div>
-                    <Button type="submit" disabled={pending}>
-                      Sign in
-                    </Button>
-                  </form>
-                </TabsContent>
-              ) : null}
-              {methods.includes("username-password") ? (
-                <TabsContent value="username">
-                  <form
-                    className="flex flex-col gap-3 pt-3"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      begin();
-                      void authClient.signIn
-                        .username({ username, password, callbackURL: continuePath("username-password", returnTo) })
-                        .then((result) => finish(result, "username-password"));
-                    }}
-                  >
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="sign-in-username">Username</Label>
-                      <Input
-                        id="sign-in-username"
-                        autoComplete="username"
-                        required
-                        value={username}
-                        onChange={(event) => setUsername(event.target.value)}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="username-password">Password</Label>
-                      <Input
-                        id="username-password"
-                        type="password"
-                        autoComplete="current-password"
-                        minLength={12}
-                        required
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                      />
-                    </div>
-                    <Button type="submit" disabled={pending}>
-                      Sign in
-                    </Button>
-                  </form>
-                </TabsContent>
-              ) : null}
-              {methods.includes("magic-link") ? (
-                <TabsContent value="link">
-                  <form
-                    className="flex flex-col gap-3 pt-3"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      begin();
-                      void authClient.signIn
-                        .magicLink({ email, callbackURL: continuePath("magic-link", returnTo) })
-                        .then((result) => {
-                          if (result.error) {
-                            setError(errorText(result.error));
-                            return;
-                          }
-                          setMessage("If that email can receive mail, the link is on its way. Local log delivery prints it in the server console.");
-                        })
-                        .finally(() => setPending(false));
-                    }}
-                  >
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="magic-email">Email</Label>
-                      <Input
-                        id="magic-email"
-                        type="email"
-                        autoComplete="email"
-                        required
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                      />
-                    </div>
-                    <Button type="submit" disabled={pending}>
-                      Email me a link
-                    </Button>
-                  </form>
-                </TabsContent>
-              ) : null}
-              {methods.includes("otp") ? (
-                <TabsContent value="code">
-                  <form
-                    className="flex flex-col gap-3 pt-3"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      begin();
-                      const sent = code
-                        ? authClient.signIn.emailOtp({ email, otp: code }).then((result) => finish(result, "otp"))
-                        : authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" }).then((result) => {
-                            if (result.error) {
-                              setError(errorText(result.error));
-                              return;
-                            }
-                            setMessage("Enter the code from your email. Local log delivery prints it in the server console.");
-                            setPending(false);
-                          });
-                      void sent;
-                    }}
-                  >
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="otp-email">Email</Label>
-                      <Input
-                        id="otp-email"
-                        type="email"
-                        autoComplete="email"
-                        required
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="otp-code">Code</Label>
-                      <Input
-                        id="otp-code"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        value={code}
-                        onChange={(event) => setCode(event.target.value)}
-                      />
-                    </div>
-                    <Button type="submit" disabled={pending}>
-                      {code ? "Sign in with code" : "Email me a code"}
-                    </Button>
-                  </form>
-                </TabsContent>
-              ) : null}
-            </Tabs>
-          ) : (
-            <p className="text-sm text-muted-foreground">Sign-in is not available right now.</p>
-          )}
-          {social.map((provider) => (
-            <Button
-              key={provider.authenticator}
-              type="button"
-              variant="outline"
-              disabled={pending}
-              onClick={() => {
+          <SocialButtons social={social} pending={pending} onSelect={startSocial} />
+          {social.length > 0 && available.length > 0 ? <OrDivider /> : null}
+          {available.length === 0 && social.length === 0 ? (
+            <p className="text-center text-sm text-muted-foreground">Sign-in is not available right now.</p>
+          ) : null}
+          {method === "email" && available.includes("email") ? (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
                 begin();
                 void authClient.signIn
-                  .social({
-                    provider: provider.provider,
-                    callbackURL: continuePath(provider.authenticator, returnTo),
-                  })
+                  .email({ email, password, callbackURL: continuePath("email-password", returnTo) })
+                  .then((result) => finish(result, "email-password"));
+              }}
+            >
+              <Field id="sign-in-email" label="Email address">
+                <Input
+                  id="sign-in-email"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="Enter your email address"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className={authControlClass}
+                />
+              </Field>
+              <Field id="sign-in-password" label="Password">
+                <Input
+                  id="sign-in-password"
+                  type="password"
+                  autoComplete="current-password"
+                  minLength={12}
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className={authControlClass}
+                />
+              </Field>
+              <Button type="submit" disabled={pending} className={authSubmitClass}>
+                Continue
+              </Button>
+            </form>
+          ) : null}
+          {method === "username" && available.includes("username") ? (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                begin();
+                void authClient.signIn
+                  .username({ username, password, callbackURL: continuePath("username-password", returnTo) })
+                  .then((result) => finish(result, "username-password"));
+              }}
+            >
+              <Field id="sign-in-username" label="Username">
+                <Input
+                  id="sign-in-username"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  className={authControlClass}
+                />
+              </Field>
+              <Field id="username-password" label="Password">
+                <Input
+                  id="username-password"
+                  type="password"
+                  autoComplete="current-password"
+                  minLength={12}
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className={authControlClass}
+                />
+              </Field>
+              <Button type="submit" disabled={pending} className={authSubmitClass}>
+                Continue
+              </Button>
+            </form>
+          ) : null}
+          {method === "link" && available.includes("link") ? (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                begin();
+                void authClient.signIn
+                  .magicLink({ email, callbackURL: continuePath("magic-link", returnTo) })
                   .then((result) => {
                     if (result.error) {
                       setError(errorText(result.error));
-                      setPending(false);
+                      return;
                     }
-                  });
+                    setMessage("If that email can receive mail, the link is on its way. Local log delivery prints it in the server console.");
+                  })
+                  .finally(() => setPending(false));
               }}
             >
-              Continue with {provider.label}
-            </Button>
-          ))}
-          <p className="text-sm text-muted-foreground">
-            New here?{" "}
-            <Link href={signUpHref} className="underline underline-offset-4">
-              Create an account
+              <Field id="magic-email" label="Email address">
+                <Input
+                  id="magic-email"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="Enter your email address"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className={authControlClass}
+                />
+              </Field>
+              <Button type="submit" disabled={pending} className={authSubmitClass}>
+                Email me a link
+              </Button>
+            </form>
+          ) : null}
+          {method === "code" && available.includes("code") ? (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                begin();
+                const sent = code
+                  ? authClient.signIn.emailOtp({ email, otp: code }).then((result) => finish(result, "otp"))
+                  : authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" }).then((result) => {
+                      if (result.error) {
+                        setError(errorText(result.error));
+                        return;
+                      }
+                      setMessage("Enter the code from your email. Local log delivery prints it in the server console.");
+                      setPending(false);
+                    });
+                void sent;
+              }}
+            >
+              <Field id="otp-email" label="Email address">
+                <Input
+                  id="otp-email"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="Enter your email address"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className={authControlClass}
+                />
+              </Field>
+              <Field id="otp-code" label="Code">
+                <Input
+                  id="otp-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  className={authControlClass}
+                />
+              </Field>
+              <Button type="submit" disabled={pending} className={authSubmitClass}>
+                {code ? "Continue" : "Email me a code"}
+              </Button>
+            </form>
+          ) : null}
+          {alternates.length > 0 ? (
+            <div className="flex flex-col items-center gap-1">
+              {alternates.map((item) => (
+                <Button
+                  key={item}
+                  type="button"
+                  variant="link"
+                  className="h-auto px-1 py-1 text-sm"
+                  onClick={() => chooseMethod(item)}
+                >
+                  {methodLabels[item]}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+        </CardContent>
+        <CardFooter className="justify-center px-5 py-4 text-center text-sm text-muted-foreground sm:px-8">
+          <p>
+            Don&apos;t have an account?{" "}
+            <Link href={signUpHref} className="font-medium text-foreground underline-offset-4 hover:underline">
+              Sign up
             </Link>
           </p>
-        </CardContent>
+        </CardFooter>
       </Card>
-    </main>
+      <AuthPolicies />
+    </AuthScreen>
   );
 }
