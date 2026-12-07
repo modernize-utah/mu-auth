@@ -42,14 +42,16 @@ describe("sign-in panel", () => {
     expect(screen.getByRole("button", { name: "Continue with Google" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/sign-up");
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+    expect(screen.queryByRole("button", { name: "Use a username" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
   });
 
   it("opens another sign-in method in the same card", async () => {
     renderPanel();
 
-    await userEvent.click(screen.getByRole("button", { name: "Use a username" }));
+    await userEvent.click(screen.getByRole("button", { name: "Email me a link" }));
 
-    expect(screen.getByLabelText("Username")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Email me a link" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Use email and password" })).toBeVisible();
   });
 });

@@ -87,7 +87,6 @@ function DocumentationContent() {
               </p>
               <p>These methods are available for every application:</p>
               <ul>
-                <li>Username and password</li>
                 <li>Email and password. A password is 12 to 128 characters.</li>
                 <li>Email code</li>
                 <li>Magic link</li>
@@ -290,7 +289,7 @@ window.location.assign(url);`}</CodeBlock>
 }`}</CodeBlock>
               <p>
                 <code>authenticator</code> is the method used for that application session, such as{" "}
-                <code>email-password</code>, <code>magic-link</code>, <code>otp</code>, <code>username-password</code>,{" "}
+                <code>email-password</code>, <code>magic-link</code>, <code>otp</code>,{" "}
                 <code>google</code>, or <code>github</code>. A revoked or expired session returns{" "}
                 <code>invalid_token</code>.
               </p>

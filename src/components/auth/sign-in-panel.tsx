@@ -14,18 +14,16 @@ import { authClient } from "@/lib/auth-client";
 import type { Authenticator } from "@/lib/providers";
 
 type AuthError = { message?: string } | null;
-type LocalMethod = "email" | "username" | "link" | "code";
+type LocalMethod = "email" | "link" | "code";
 
 const methodOrder: Array<[Authenticator, LocalMethod]> = [
   ["email-password", "email"],
-  ["username-password", "username"],
   ["magic-link", "link"],
   ["otp", "code"],
 ];
 
 const methodLabels: Record<LocalMethod, string> = {
   email: "Use email and password",
-  username: "Use a username",
   link: "Email me a link",
   code: "Email me a code",
 };
@@ -78,7 +76,6 @@ export function SignInPanel({
   const available = localMethods(methods);
   const [method, setMethod] = useState<LocalMethod>(available[0] ?? "email");
   const [email, setEmail] = useState("");
-  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -184,46 +181,6 @@ export function SignInPanel({
               <Field id="sign-in-password" label="Password">
                 <Input
                   id="sign-in-password"
-                  type="password"
-                  autoComplete="current-password"
-                  minLength={12}
-                  required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className={authControlClass}
-                />
-              </Field>
-              <Button type="submit" disabled={pending} className={authSubmitClass}>
-                Continue
-              </Button>
-            </form>
-          ) : null}
-          {method === "username" && available.includes("username") ? (
-            <form
-              className="flex flex-col gap-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                begin();
-                void authClient.signIn
-                  .username({ username, password, callbackURL: continuePath("username-password", returnTo) })
-                  .then((result) => finish(result, "username-password"));
-              }}
-            >
-              <Field id="sign-in-username" label="Username">
-                <Input
-                  id="sign-in-username"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                  value={username}
-                  onChange={(event) => setUsername(event.target.value)}
-                  className={authControlClass}
-                />
-              </Field>
-              <Field id="username-password" label="Password">
-                <Input
-                  id="username-password"
                   type="password"
                   autoComplete="current-password"
                   minLength={12}

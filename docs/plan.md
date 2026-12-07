@@ -6,7 +6,7 @@
 - [x] Model accounts and users as a many-to-many membership. Store each user's provider connections on the Better Auth account table.
 - [x] Store an application session with the user, the authenticator, and the account. Keep that session separate from sessions for other accounts.
 - [x] Let an account owner set the title, description, image, approved domains, callback URLs, and an optional email allowlist. Client id and client secret are issued with the account. Sign-in methods are portal-wide.
-- [x] Offer username/password, email/password, email OTP, magic link, Google, Facebook, Instagram, X, Apple, LinkedIn, and GitHub. Social buttons appear only when that provider's credentials are set.
+- [x] Offer email/password, email OTP, magic link, Google, Facebook, Instagram, X, Apple, LinkedIn, and GitHub. Social buttons appear only when that provider's credentials are set.
 - [x] Implement the OAuth 2.1 authorization-code flow with required S256 PKCE, one-time codes, refresh-token rotation, userinfo, revocation, and discovery at `/.well-known/openid-configuration`.
 - [x] Add unit tests for account rules, OAuth request rules, account configuration, and token issuance.
 - [x] Create the Modernize Utah Vercel project `mu-auth`, connect a private Blob store, and connect Prisma Postgres (Vercel no longer offers a separate first-party Postgres product).

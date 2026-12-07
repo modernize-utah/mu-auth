@@ -10,16 +10,12 @@ export const AUTHENTICATORS = [
   "apple",
   "linkedin",
   "github",
+  "microsoft",
 ] as const;
 
 export type Authenticator = (typeof AUTHENTICATORS)[number];
 
-export const LOCAL_AUTHENTICATORS = [
-  "username-password",
-  "email-password",
-  "otp",
-  "magic-link",
-] as const satisfies readonly Authenticator[];
+export const LOCAL_AUTHENTICATORS = ["email-password", "otp", "magic-link"] as const satisfies readonly Authenticator[];
 
 export function isAuthenticator(value: string): value is Authenticator {
   return (AUTHENTICATORS as readonly string[]).includes(value);
@@ -37,6 +33,7 @@ export const AUTHENTICATOR_LABELS: Record<Authenticator, string> = {
   apple: "Apple",
   linkedin: "LinkedIn",
   github: "GitHub",
+  microsoft: "Microsoft",
 };
 
 export const SOCIAL_PROVIDERS = [
@@ -89,6 +86,13 @@ export const SOCIAL_PROVIDERS = [
     envId: "GITHUB_CLIENT_ID",
     envSecret: "GITHUB_CLIENT_SECRET",
   },
+  {
+    authenticator: "microsoft",
+    provider: "microsoft",
+    label: "Microsoft",
+    envId: "MICROSOFT_CLIENT_ID",
+    envSecret: "MICROSOFT_CLIENT_SECRET",
+  },
 ] as const;
 
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
@@ -97,9 +101,7 @@ export function trustedOAuthProviderIds(): string[] {
   return SOCIAL_PROVIDERS.map((item) => item.provider);
 }
 
-export function configuredSocialProviders(
-  env: Record<string, string | undefined> = process.env,
-): SocialProvider[] {
+export function configuredSocialProviders(env: Record<string, string | undefined> = process.env): SocialProvider[] {
   return SOCIAL_PROVIDERS.filter((item) => env[item.envId] && env[item.envSecret]);
 }
 

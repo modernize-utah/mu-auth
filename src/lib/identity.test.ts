@@ -1,4 +1,4 @@
-import { identityNeedsDetails, suggestedUsername } from "@/lib/identity";
+import { identityNeedsDetails } from "@/lib/identity";
 import { SOCIAL_PROVIDERS, trustedOAuthProviderIds } from "@/lib/providers";
 
 describe("oauth identity", () => {
@@ -8,11 +8,9 @@ describe("oauth identity", () => {
     expect(trustedOAuthProviderIds()).toContain("instagram");
   });
 
-  it("asks for a name or username the provider did not supply", () => {
-    expect(identityNeedsDetails({ name: "Jason", username: "jason" })).toBe(false);
-    expect(identityNeedsDetails({ name: "Jason", username: null })).toBe(true);
+  it("asks for a name the provider did not supply", () => {
+    expect(identityNeedsDetails({ name: "Jason", username: null })).toBe(false);
     expect(identityNeedsDetails({ name: "  ", username: "jason" })).toBe(true);
-    expect(suggestedUsername("jason.baddley@gmail.com", "Jason")).toBe("jason.baddley");
-    expect(suggestedUsername("a@users.instagram.com", "A")).toBe("");
+    expect(identityNeedsDetails({ name: null })).toBe(true);
   });
 });

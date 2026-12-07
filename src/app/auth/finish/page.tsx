@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FinishIdentityPanel } from "@/components/auth/finish-identity-panel";
 import { getAuth } from "@/lib/auth";
-import { identityNeedsDetails, suggestedUsername } from "@/lib/identity";
+import { identityNeedsDetails } from "@/lib/identity";
 import { AUTHENTICATOR_LABELS, isAuthenticator } from "@/lib/providers";
 import { safeInternalPath } from "@/lib/return-to";
 import { getPrisma } from "@/server/db/client";
@@ -31,7 +31,7 @@ async function FinishIdentityGate({
   }
   const person = await getPrisma().user.findFirst({
     where: { id: session.user.id },
-    select: { name: true, email: true, username: true },
+    select: { name: true, email: true },
   });
   if (!person || !identityNeedsDetails(person)) {
     redirect(destination);
@@ -42,7 +42,6 @@ async function FinishIdentityGate({
     <FinishIdentityPanel
       name={person.name.trim().slice(0, 80)}
       email={person.email}
-      username={person.username?.trim() || suggestedUsername(person.email, person.name)}
       providerLabel={providerLabel}
       destination={destination}
     />

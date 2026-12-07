@@ -10,7 +10,6 @@ Better Auth stores the identity: users, passwords, and provider connections. The
 
 `/sign-in` and `/sign-up` are the portal forms.
 
-- Username and password
 - Email and password. Passwords must be 12 to 128 characters.
 - Email code
 - Magic link

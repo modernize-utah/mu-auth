@@ -35,7 +35,6 @@ export function SignUpPanel({
 }) {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +88,6 @@ export function SignUpPanel({
                   name,
                   email,
                   password,
-                  username,
                   callbackURL: continuePath(returnTo),
                 })
                 .then((result) => {
@@ -105,21 +103,6 @@ export function SignUpPanel({
             <div className="flex flex-col gap-2">
               <Label htmlFor="sign-up-name">Name</Label>
               <Input id="sign-up-name" autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} className={authControlClass} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="sign-up-username">Username</Label>
-              <Input
-                id="sign-up-username"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                minLength={3}
-                maxLength={30}
-                required
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                className={authControlClass}
-              />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="sign-up-email">Email address</Label>

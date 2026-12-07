@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   }
   const person = await getPrisma().user.findFirst({
     where: { id: session.user.id },
-    select: { name: true, username: true },
+    select: { name: true },
   });
   if (person && identityNeedsDetails(person)) {
     const finish = new URL("/auth/finish", url);

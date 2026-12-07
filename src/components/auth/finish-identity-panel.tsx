@@ -7,24 +7,21 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
-import { hasIdentityName, hasIdentityUsername } from "@/lib/identity";
+import { hasIdentityName } from "@/lib/identity";
 
 export function FinishIdentityPanel({
   name,
   email,
-  username,
   providerLabel,
   destination,
 }: {
   name: string;
   email: string;
-  username: string;
   providerLabel: string | null;
   destination: string;
 }) {
   const router = useRouter();
   const [nextName, setNextName] = useState(name);
-  const [nextUsername, setNextUsername] = useState(username);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -36,7 +33,7 @@ export function FinishIdentityPanel({
             <h1 className="text-base leading-snug font-medium">Finish your identity</h1>
           </CardTitle>
           <CardDescription>
-            {providerLabel ? `${providerLabel} confirmed ${email}.` : `${email} is confirmed.`} Add the details this
+            {providerLabel ? `${providerLabel} confirmed ${email}.` : `${email} is confirmed.`} Add the name this
             portal still needs.
           </CardDescription>
         </CardHeader>
@@ -46,32 +43,13 @@ export function FinishIdentityPanel({
             onSubmit={(event) => {
               event.preventDefault();
               const trimmedName = nextName.trim();
-              const trimmedUsername = nextUsername.trim();
               if (!hasIdentityName(trimmedName)) {
                 setError("Name is required and must be 80 characters or fewer");
                 return;
               }
-              if (!hasIdentityUsername(trimmedUsername)) {
-                setError("Username must be 3 to 30 letters, numbers, dots, or underscores");
-                return;
-              }
               setPending(true);
               setError(null);
-              void authClient.isUsernameAvailable({ username: trimmedUsername }).then(async (availability) => {
-                if (availability.error) {
-                  setError(availability.error.message || "Could not check that username");
-                  setPending(false);
-                  return;
-                }
-                if (!availability.data?.available) {
-                  setError("That username is already taken");
-                  setPending(false);
-                  return;
-                }
-                const result = await authClient.updateUser({
-                  name: trimmedName,
-                  username: trimmedUsername,
-                });
+              void authClient.updateUser({ name: trimmedName }).then((result) => {
                 if (result.error) {
                   setError(result.error.message || "Could not save your identity");
                   setPending(false);
@@ -99,18 +77,6 @@ export function FinishIdentityPanel({
                 maxLength={80}
                 value={nextName}
                 onChange={(event) => setNextName(event.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="finish-username">Username</Label>
-              <Input
-                id="finish-username"
-                autoComplete="username"
-                required
-                minLength={3}
-                maxLength={30}
-                value={nextUsername}
-                onChange={(event) => setNextUsername(event.target.value)}
               />
             </div>
             <Button type="submit" disabled={pending}>

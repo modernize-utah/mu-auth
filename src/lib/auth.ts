@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
@@ -119,6 +120,29 @@ function buildAuth() {
       enabled: true,
       minPasswordLength: 12,
       maxPasswordLength: 128,
+    },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/sign-in/username") {
+          throw APIError.from("NOT_FOUND", {
+            code: "USERNAME_SIGN_IN_DISABLED",
+            message: "Username sign-in is not available",
+          });
+        }
+        const body = ctx.body;
+        if (
+          ctx.path === "/sign-up/email" &&
+          body &&
+          typeof body === "object" &&
+          "username" in body &&
+          body.username
+        ) {
+          throw APIError.from("BAD_REQUEST", {
+            code: "USERNAME_SIGN_UP_DISABLED",
+            message: "Sign-up does not accept a username",
+          });
+        }
+      }),
     },
     account: {
       accountLinking: {
