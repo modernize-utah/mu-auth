@@ -12,20 +12,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import type { Authenticator } from "@/lib/providers";
+import { needsTwoFactor } from "@/lib/two-factor";
 
 type AuthError = { message?: string } | null;
-type LocalMethod = "email" | "link" | "code";
-
-const methodOrder: Array<[Authenticator, LocalMethod]> = [
-  ["email-password", "email"],
-  ["magic-link", "link"],
-  ["otp", "code"],
-];
+type LocalMethod = "email" | "code" | "passkey" | "authenticator";
 
 const methodLabels: Record<LocalMethod, string> = {
   email: "Use email and password",
-  link: "Email me a link",
   code: "Email me a code",
+  passkey: "Use a passkey",
+  authenticator: "Use an authenticator app",
 };
 
 function errorText(error: AuthError) {
@@ -41,7 +37,20 @@ function continuePath(authenticator: string, returnTo: string | null) {
 }
 
 function localMethods(methods: Authenticator[]): LocalMethod[] {
-  return methodOrder.filter(([id]) => methods.includes(id)).map(([, method]) => method);
+  const next: LocalMethod[] = [];
+  if (methods.includes("email-password")) {
+    next.push("email");
+  }
+  if (methods.includes("otp")) {
+    next.push("code");
+  }
+  if (methods.includes("passkey")) {
+    next.push("passkey");
+  }
+  if (methods.includes("email-password")) {
+    next.push("authenticator");
+  }
+  return next;
 }
 
 function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
@@ -78,6 +87,9 @@ export function SignInPanel({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [appCode, setAppCode] = useState("");
+  const [useBackup, setUseBackup] = useState(false);
+  const [challenge, setChallenge] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -103,8 +115,32 @@ export function SignInPanel({
 
   function chooseMethod(next: LocalMethod) {
     setMethod(next);
+    setChallenge(false);
+    setUseBackup(false);
+    setAppCode("");
     setError(null);
     setMessage(null);
+  }
+
+  function afterPassword(result: { data: unknown; error: AuthError }, intent: "password" | "authenticator") {
+    if (result.error) {
+      setError(errorText(result.error));
+      setPending(false);
+      return;
+    }
+    if (needsTwoFactor(result.data)) {
+      setChallenge(true);
+      setPending(false);
+      return;
+    }
+    if (intent === "authenticator") {
+      void authClient.signOut().finally(() => {
+        setError("This account has no authenticator app. Sign in with email and password, or set one up from your profile.");
+        setPending(false);
+      });
+      return;
+    }
+    router.push(continuePath("email-password", returnTo));
   }
 
   function startSocial(provider: SocialChoice) {
@@ -126,6 +162,7 @@ export function SignInPanel({
     ? `/sign-up?client_id=${encodeURIComponent(clientId)}${returnTo ? `&return_to=${encodeURIComponent(returnTo)}` : ""}`
     : "/sign-up";
   const alternates = available.filter((item) => item !== method);
+  const passwordForm = (method === "email" || method === "authenticator") && !challenge;
 
   return (
     <AuthScreen>
@@ -153,15 +190,16 @@ export function SignInPanel({
           {available.length === 0 && social.length === 0 ? (
             <p className="text-center text-sm text-muted-foreground">Sign-in is not available right now.</p>
           ) : null}
-          {method === "email" && available.includes("email") ? (
+          {passwordForm && available.includes(method) ? (
             <form
               className="flex flex-col gap-4"
               onSubmit={(event) => {
                 event.preventDefault();
                 begin();
+                const intent = method === "authenticator" ? "authenticator" : "password";
                 void authClient.signIn
                   .email({ email, password, callbackURL: continuePath("email-password", returnTo) })
-                  .then((result) => finish(result, "email-password"));
+                  .then((result) => afterPassword(result, intent));
               }}
             >
               <Field id="sign-in-email" label="Email address">
@@ -195,44 +233,65 @@ export function SignInPanel({
               </Button>
             </form>
           ) : null}
-          {method === "link" && available.includes("link") ? (
+          {challenge ? (
             <form
               className="flex flex-col gap-4"
               onSubmit={(event) => {
                 event.preventDefault();
                 begin();
-                void authClient.signIn
-                  .magicLink({ email, callbackURL: continuePath("magic-link", returnTo) })
-                  .then((result) => {
-                    if (result.error) {
-                      setError(errorText(result.error));
-                      return;
-                    }
-                    setMessage("If that email can receive mail, the link is on its way. Local log delivery prints it in the server console.");
-                  })
-                  .finally(() => setPending(false));
+                const verified = useBackup
+                  ? authClient.twoFactor.verifyBackupCode({ code: appCode.trim() })
+                  : authClient.twoFactor.verifyTotp({ code: appCode.trim() });
+                void verified.then((result) => finish(result, "email-password"));
               }}
             >
-              <Field id="magic-email" label="Email address">
+              <Field id="sign-in-app-code" label={useBackup ? "Backup code" : "Authenticator code"}>
                 <Input
-                  id="magic-email"
-                  type="email"
-                  autoComplete="email"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  placeholder="Enter your email address"
+                  id="sign-in-app-code"
+                  inputMode={useBackup ? "text" : "numeric"}
+                  autoComplete="one-time-code"
                   required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  value={appCode}
+                  onChange={(event) => setAppCode(event.target.value)}
                   className={authControlClass}
                 />
               </Field>
-              <Button type="submit" disabled={pending} className={authSubmitClass}>
-                Email me a link
+              <Button type="submit" disabled={pending || appCode.trim().length === 0} className={authSubmitClass}>
+                Continue
+              </Button>
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto px-1 py-1 text-sm"
+                onClick={() => {
+                  setUseBackup((current) => !current);
+                  setAppCode("");
+                  setError(null);
+                }}
+              >
+                {useBackup ? "Use an authenticator code" : "Use a backup code"}
               </Button>
             </form>
           ) : null}
-          {method === "code" && available.includes("code") ? (
+          {method === "passkey" && available.includes("passkey") && !challenge ? (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-muted-foreground">
+                Your browser will ask for a passkey on this device or a security key.
+              </p>
+              <Button
+                type="button"
+                disabled={pending}
+                className={authSubmitClass}
+                onClick={() => {
+                  begin();
+                  void authClient.signIn.passkey().then((result) => finish(result, "passkey"));
+                }}
+              >
+                Use a passkey
+              </Button>
+            </div>
+          ) : null}
+          {method === "code" && available.includes("code") && !challenge ? (
             <form
               className="flex flex-col gap-4"
               onSubmit={(event) => {
@@ -280,16 +339,10 @@ export function SignInPanel({
               </Button>
             </form>
           ) : null}
-          {alternates.length > 0 ? (
+          {alternates.length > 0 && !challenge ? (
             <div className="flex flex-col items-center gap-1">
               {alternates.map((item) => (
-                <Button
-                  key={item}
-                  type="button"
-                  variant="link"
-                  className="h-auto px-1 py-1 text-sm"
-                  onClick={() => chooseMethod(item)}
-                >
+                <Button key={item} type="button" variant="link" className="h-auto px-1 py-1 text-sm" onClick={() => chooseMethod(item)}>
                   {methodLabels[item]}
                 </Button>
               ))}

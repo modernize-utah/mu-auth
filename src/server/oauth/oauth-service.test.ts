@@ -161,7 +161,7 @@ describe("oauth service", () => {
       scope: "openid",
       nonce: null,
     };
-    const denied = await service.authorize(request, user, "magic-link");
+    const denied = await service.authorize(request, user, "otp");
     expect(denied.ok).toBe(false);
     const allowed = await service.authorize(request, { ...user, email: "member@example.org" }, "email-password");
     expect(allowed.ok).toBe(true);

@@ -16,7 +16,7 @@ This repository is a template, not a finished product. Copy it when a new app ne
 | Database | Neon Postgres through Prisma |
 | Files | Vercel Blob, private, prefixed by tenant |
 | UI | Tailwind CSS, shadcn/ui, Lucide |
-| Auth for people | Accounts in Postgres: password, Google, magic link, email code, passkey |
+| Auth for people | Accounts in Postgres: password, social providers, email code, passkey, authenticator app |
 | Auth for API and MCP | API key or JWT |
 | Tests | Jest for units, Playwright plus axe for the browser |
 

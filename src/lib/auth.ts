@@ -3,14 +3,17 @@ import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { passkey } from "@better-auth/passkey";
+import { getAuthoritativeSessionFromCtx } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { jwt } from "better-auth/plugins/jwt";
-import { magicLink } from "better-auth/plugins/magic-link";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { username } from "better-auth/plugins/username";
 import { configuredSocialProviders, trustedOAuthProviderIds } from "@/lib/providers";
+import { passkeyRelyingParty } from "@/lib/passkey-signup";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { publishMagicMailLink } from "@/server/auth/magic-mail";
+import { createPasskeyRegistrationUser, resolvePasskeyRegistration } from "@/server/auth/passkey-signup";
 import { sendAuthEmail } from "@/server/auth/mailer";
 import { getPrisma } from "@/server/db/client";
 import { ensurePersonalTenant, findTenantIdForUser } from "@/server/db/records";
@@ -197,17 +200,6 @@ function buildAuth() {
     },
     plugins: [
       username({ minUsernameLength: 3, maxUsernameLength: 30 }),
-      magicLink({
-        storeToken: "hashed",
-        sendMagicLink: async ({ email, url }) => {
-          const link = await publishMagicMailLink(url);
-          await sendAuthEmail({
-            to: email,
-            subject: "Your sign-in link",
-            text: `Open this link to sign in. It expires in 5 minutes.\n\n${link}`,
-          });
-        },
-      }),
       emailOTP({
         storeOTP: "hashed",
         async sendVerificationOTP({ email, otp, type }) {
@@ -223,6 +215,61 @@ function buildAuth() {
             text: `Your code is ${otp}. It expires in 5 minutes.`,
           });
         },
+      }),
+      passkey({
+        rpName: "Modernize Utah",
+        ...passkeyRelyingParty(baseURL),
+        registration: {
+          requireSession: false,
+          resolveUser: async ({ ctx, context }) => {
+            try {
+              const session = await getAuthoritativeSessionFromCtx(ctx);
+              return await resolvePasskeyRegistration({
+                context,
+                sessionUser: session?.user ?? null,
+                findUserByEmail: async (email) => {
+                  const found = await ctx.context.internalAdapter.findUserByEmail(email);
+                  return found?.user ?? null;
+                },
+              });
+            } catch (error) {
+              if (error instanceof APIError) {
+                throw error;
+              }
+              throw APIError.from("BAD_REQUEST", {
+                code: "PASSKEY_SIGN_UP_REJECTED",
+                message: error instanceof Error ? error.message : "Could not create the passkey.",
+              });
+            }
+          },
+          afterVerification: async ({ ctx, user, context }) => {
+            try {
+              const session = await getAuthoritativeSessionFromCtx(ctx);
+              await createPasskeyRegistrationUser({
+                context,
+                userId: user.id,
+                sessionUserId: session?.user?.id ?? null,
+                findUserByEmail: async (email) => {
+                  const found = await ctx.context.internalAdapter.findUserByEmail(email);
+                  return found?.user ?? null;
+                },
+                createUser: (record) => ctx.context.internalAdapter.createUser(record, { method: "passkey" }),
+              });
+            } catch (error) {
+              if (error instanceof APIError) {
+                throw error;
+              }
+              throw APIError.from("BAD_REQUEST", {
+                code: "PASSKEY_SIGN_UP_REJECTED",
+                message: error instanceof Error ? error.message : "Could not create the passkey.",
+              });
+            }
+          },
+        },
+      }),
+      twoFactor({
+        issuer: "Modernize Utah",
+        allowPasswordless: true,
       }),
       jwt({
         jwt: {

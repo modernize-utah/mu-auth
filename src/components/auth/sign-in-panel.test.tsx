@@ -11,10 +11,15 @@ jest.mock("next/navigation", () => ({
 }));
 
 jest.mock("../../lib/auth-client", () => ({
-  authClient: { signIn: { email: jest.fn(), username: jest.fn(), magicLink: jest.fn(), emailOtp: jest.fn(), social: jest.fn() } },
+  authClient: {
+    signIn: { email: jest.fn(), username: jest.fn(), emailOtp: jest.fn(), social: jest.fn(), passkey: jest.fn() },
+    signOut: jest.fn(),
+    emailOtp: { sendVerificationOtp: jest.fn() },
+    twoFactor: { verifyTotp: jest.fn(), verifyBackupCode: jest.fn() },
+  },
 }));
 
-const methods: Authenticator[] = ["email-password", "username-password", "otp", "magic-link"];
+const methods: Authenticator[] = ["email-password", "username-password", "otp", "passkey"];
 
 function renderPanel(social: Array<{ authenticator: Authenticator; provider: string; label: string }> = []) {
   return render(
@@ -43,15 +48,25 @@ describe("sign-in panel", () => {
     expect(screen.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/sign-up");
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
     expect(screen.queryByRole("button", { name: "Use a username" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Email me a link" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
   });
 
-  it("opens another sign-in method in the same card", async () => {
+  it("opens passkey and authenticator choices in the same card", async () => {
     renderPanel();
 
-    await userEvent.click(screen.getByRole("button", { name: "Email me a link" }));
+    expect(screen.getByRole("button", { name: "Use a passkey" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Use an authenticator app" })).toBeVisible();
 
-    expect(screen.getByRole("button", { name: "Email me a link" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Use a passkey" }));
+
+    expect(screen.getByRole("button", { name: "Use a passkey" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Use email and password" })).toBeVisible();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Use an authenticator app" }));
+
+    expect(screen.getByLabelText("Email address")).toBeVisible();
+    expect(screen.getByLabelText("Password")).toBeVisible();
   });
 });

@@ -99,11 +99,13 @@ model User {
   image           String?
   username        String?   @unique
   displayUsername String?
+  twoFactorEnabled Boolean   @default(false)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   sessions        Session[]
   accounts        Account[]
   passkeys        Passkey[]
+  twoFactors      TwoFactor[]
 
   @@unique([email])
   @@map("user")
@@ -188,6 +190,21 @@ model Passkey {
   @@index([userId])
   @@index([credentialID])
   @@map("passkey")
+}
+
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([secret])
+  @@index([userId])
+  @@map("twoFactor")
 }
 
 model AccountDomain {

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ProfileCredentials } from "@/components/views/profile-credentials";
 import { authClient } from "@/lib/auth-client";
 import { hasIdentityName, hasIdentityUsername } from "@/lib/identity";
 import { queryKeys } from "@/lib/query-keys";
@@ -13,6 +14,8 @@ import { queryKeys } from "@/lib/query-keys";
 type ProfileResponse = {
   user: { name: string; email: string; username: string | null; image: string | null } | null;
   authenticator: string | null;
+  twoFactorEnabled: boolean;
+  passkeys: Array<{ id: string; name: string | null; deviceType: string; createdAt: string | null }>;
   connections: Array<{ providerId: string; label: string }>;
   error?: string;
 };
@@ -185,6 +188,13 @@ export function ProfileView() {
               </ul>
             </CardContent>
           </Card>
+          <ProfileCredentials
+            twoFactorEnabled={profile.data?.twoFactorEnabled ?? false}
+            passkeys={profile.data?.passkeys ?? []}
+            onChanged={async () => {
+              await queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+            }}
+          />
         </>
       ) : null}
     </div>

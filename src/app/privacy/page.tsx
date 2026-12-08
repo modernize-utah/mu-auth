@@ -48,7 +48,7 @@ export default function PrivacyPage() {
             <h2>How long we keep it</h2>
             <p>
               We keep the identity until you delete it. Application sessions expire after 30 days. Access tokens expire
-              after 15 minutes. Email codes and magic links expire after 5 minutes.
+              after 15 minutes. Email codes expire after 5 minutes.
             </p>
           </section>
           <section className="flex flex-col gap-3">

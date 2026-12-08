@@ -12,7 +12,8 @@ Better Auth stores the identity: users, passwords, and provider connections. The
 
 - Email and password. Passwords must be 12 to 128 characters.
 - Email code
-- Magic link
+- Passkey on this device, or a security key
+- Authenticator app, checked after email and password when the person has enrolled one
 - Google, Facebook, Instagram, X, Apple, LinkedIn, and GitHub, when that provider's client id and secret are set
 
 Social buttons appear only for providers that have credentials. The first sign-up creates the person and a personal account.
@@ -54,7 +55,7 @@ The browser cookie is the portal login. `PortalSession` is the application sessi
 
 ## Email
 
-Magic links and email codes call `sendAuthEmail` in `src/server/auth/mailer.ts`.
+Email codes call `sendAuthEmail` in `src/server/auth/mailer.ts`.
 
 `AUTH_EMAIL_MODE=log` prints the message in the server console and is refused when `NODE_ENV` is production. Production sends through Resend when `RESEND_API_KEY` and `EMAIL_FROM` are set. `RESEND_API_URL` overrides the default Resend endpoint.
 
