@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AuthenticatorEnrollment } from "@/components/auth/authenticator-enrollment";
 import { AuthPolicies, AuthScreen, OrDivider, PortalMark, authControlClass, authSubmitClass } from "@/components/auth/auth-screen";
+import { ChooseAnotherWay, MethodChoices, type MethodChoice } from "@/components/auth/method-choices";
 import { SocialButtons, type SocialChoice } from "@/components/auth/social-buttons";
 import { SetupRequired } from "@/components/setup-required";
 import { Button } from "@/components/ui/button";
@@ -18,13 +19,15 @@ import { readAuthenticatorEnrollment } from "@/lib/two-factor";
 type AuthError = { message?: string } | null;
 type SignUpMethod = "password" | "code" | "device" | "key" | "authenticator";
 
-const methodLabels: Record<SignUpMethod, string> = {
-  password: "Use email and password",
-  code: "Email me a code",
-  device: "Use this device",
-  key: "Use a security key",
-  authenticator: "Use an authenticator app",
-};
+const methodChoices: MethodChoice[] = [
+  { id: "password", title: "Use email and password", detail: "Create a password you can type next time." },
+  { id: "code", title: "Email me a code", detail: "We'll email you a code. No password." },
+  { id: "device", title: "Use this device", detail: "Face ID, Touch ID, Windows Hello, or this device's PIN." },
+  { id: "key", title: "Use a security key", detail: "A hardware key you plug in or tap." },
+  { id: "authenticator", title: "Use an authenticator app", detail: "Create a password, then scan a QR code into an app." },
+];
+
+const methodLabels = Object.fromEntries(methodChoices.map((choice) => [choice.id, choice.title])) as Record<SignUpMethod, string>;
 
 function continuePath(returnTo: string | null, authenticator: "email-password" | "otp" | "passkey") {
   const params = new URLSearchParams({ authenticator });
@@ -38,20 +41,20 @@ function errorText(error: AuthError, fallback: string) {
   return error?.message || fallback;
 }
 
-function description(method: SignUpMethod, title: string) {
+function stepDescription(method: SignUpMethod) {
   if (method === "password") {
-    return `Use this identity to sign in to ${title}. A password must be 12 to 128 characters.`;
+    return "Enter your name, email, and a password. A password must be 12 to 128 characters.";
   }
   if (method === "code") {
-    return `Use this identity to sign in to ${title}. We'll email you a code.`;
+    return "Enter your name and email. We'll email you a code.";
   }
   if (method === "device") {
-    return `Use this identity to sign in to ${title}. This device will ask for a biometric check or PIN.`;
+    return "Enter your name and email. This device will ask for a biometric check or PIN.";
   }
   if (method === "key") {
-    return `Use this identity to sign in to ${title}. Have your security key ready.`;
+    return "Enter your name and email. Have your security key ready.";
   }
-  return `Use this identity to sign in to ${title}. After a password, we'll show a code for your authenticator app.`;
+  return "Enter your name, email, and a password. The next screen is a QR code for your authenticator app.";
 }
 
 export function SignUpPanel({
@@ -68,7 +71,7 @@ export function SignUpPanel({
   social: SocialChoice[];
 }) {
   const router = useRouter();
-  const [method, setMethod] = useState<SignUpMethod>("password");
+  const [method, setMethod] = useState<SignUpMethod | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -80,18 +83,30 @@ export function SignUpPanel({
   const signInHref = clientId
     ? `/sign-in?client_id=${encodeURIComponent(clientId)}${returnTo ? `&return_to=${encodeURIComponent(returnTo)}` : ""}`
     : "/sign-in";
-  const alternates = (Object.keys(methodLabels) as SignUpMethod[]).filter((item) => item !== method);
-
   if (!configured) {
     return <SetupRequired title="Sign-up needs a database" />;
   }
 
-  function chooseMethod(next: SignUpMethod) {
-    setMethod(next);
+  function chooseMethod(next: string) {
+    setMethod(next as SignUpMethod);
     setError(null);
     setMessage(null);
     setEnrollment(null);
   }
+
+  function startOver() {
+    setMethod(null);
+    setError(null);
+    setMessage(null);
+    setEnrollment(null);
+  }
+
+  const heading = enrollment ? "Set up your authenticator app" : method ? methodLabels[method] : "Create your account";
+  const summary = enrollment
+    ? "Your account is created. Finish this step to sign in."
+    : method
+      ? stepDescription(method)
+      : `Choose one way to create your account for ${title}.`;
 
   return (
     <AuthScreen>
@@ -99,9 +114,9 @@ export function SignUpPanel({
         <CardHeader className="justify-items-center px-5 pt-8 pb-2 text-center sm:px-8">
           <PortalMark imageUrl={null} title={title} />
           <CardTitle>
-            <h1 className="text-2xl font-semibold tracking-tight text-balance">Create your account</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-balance">{heading}</h1>
           </CardTitle>
-          <CardDescription className="text-balance">{description(method, title)}</CardDescription>
+          <CardDescription className="text-balance">{summary}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 px-5 pt-4 pb-6 sm:px-8">
           {error && !enrollment ? (
@@ -114,18 +129,23 @@ export function SignUpPanel({
               {message}
             </p>
           ) : null}
-          <SocialButtons
-            social={social}
-            pending={pending}
-            onSelect={(provider) => {
-              setPending(true);
-              void authClient.signIn.social({
-                provider: provider.provider,
-                callbackURL: `/auth/continue?authenticator=${provider.authenticator}${returnTo ? `&return_to=${encodeURIComponent(returnTo)}` : ""}`,
-              });
-            }}
-          />
-          {social.length > 0 ? <OrDivider /> : null}
+          {method || enrollment ? null : (
+            <>
+              <SocialButtons
+                social={social}
+                pending={pending}
+                onSelect={(provider) => {
+                  setPending(true);
+                  void authClient.signIn.social({
+                    provider: provider.provider,
+                    callbackURL: `/auth/continue?authenticator=${provider.authenticator}${returnTo ? `&return_to=${encodeURIComponent(returnTo)}` : ""}`,
+                  });
+                }}
+              />
+              {social.length > 0 ? <OrDivider /> : null}
+              <MethodChoices choices={methodChoices} onSelect={chooseMethod} />
+            </>
+          )}
           {enrollment ? (
             <AuthenticatorEnrollment
               totpURI={enrollment.totpURI}
@@ -146,7 +166,7 @@ export function SignUpPanel({
                 });
               }}
             />
-          ) : (
+          ) : method ? (
             <form
               className="flex flex-col gap-4"
               onSubmit={(event) => {
@@ -271,19 +291,11 @@ export function SignUpPanel({
                 </div>
               ) : null}
               <Button type="submit" disabled={pending} className={authSubmitClass}>
-                {method === "code" && !code ? "Email me a code" : "Continue"}
+                {method === "code" && !code ? "Email me a code" : method === "password" || method === "authenticator" ? "Create account" : "Continue"}
               </Button>
+              <ChooseAnotherWay onClick={startOver} />
             </form>
-          )}
-          {enrollment ? null : (
-            <div className="flex flex-col items-center">
-              {alternates.map((item) => (
-                <Button key={item} type="button" variant="link" className="h-auto px-1 py-1 text-sm" onClick={() => chooseMethod(item)}>
-                  {methodLabels[item]}
-                </Button>
-              ))}
-            </div>
-          )}
+          ) : null}
         </CardContent>
         <CardFooter className="justify-center px-5 py-4 text-center text-sm text-muted-foreground sm:px-8">
           <p>

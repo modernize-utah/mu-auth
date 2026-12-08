@@ -27,13 +27,22 @@ function renderPanel() {
 }
 
 describe("sign-up panel", () => {
-  it("creates an account with a name, email, and password", () => {
+  it("creates an account with a name, email, and password", async () => {
     renderPanel();
 
     expect(screen.getByRole("heading", { name: "Create your account" })).toBeVisible();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use email and password" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Use an authenticator app" })).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Use email and password" }));
+
+    expect(screen.getByRole("heading", { name: "Use email and password" })).toBeVisible();
     expect(screen.getByLabelText("Name")).toBeVisible();
     expect(screen.getByLabelText("Email address")).toBeVisible();
     expect(screen.getByLabelText("Password")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Create account" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Use an authenticator app" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
   });
 
@@ -73,9 +82,10 @@ describe("sign-up panel", () => {
     expect(screen.getByLabelText("Name")).toBeVisible();
     expect(screen.getByLabelText("Email address")).toBeVisible();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Use this device" })).toBeVisible();
     expect(screen.getByText(/biometric check or PIN/)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Use a security key" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Use an authenticator app" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Choose another way" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Use a security key" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Email me a link" })).not.toBeInTheDocument();
   });
 });

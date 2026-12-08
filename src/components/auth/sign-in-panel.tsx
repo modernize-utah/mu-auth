@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AuthPolicies, AuthScreen, OrDivider, PortalMark, authControlClass, authSubmitClass } from "@/components/auth/auth-screen";
+import { ChooseAnotherWay, MethodChoices, type MethodChoice } from "@/components/auth/method-choices";
 import { SocialButtons, type SocialChoice } from "@/components/auth/social-buttons";
 import { SetupRequired } from "@/components/setup-required";
 import { Button } from "@/components/ui/button";
@@ -17,11 +18,27 @@ import { needsTwoFactor } from "@/lib/two-factor";
 type AuthError = { message?: string } | null;
 type LocalMethod = "email" | "code" | "passkey" | "authenticator";
 
-const methodLabels: Record<LocalMethod, string> = {
-  email: "Use email and password",
-  code: "Email me a code",
-  passkey: "Use a passkey",
-  authenticator: "Use an authenticator app",
+const methodCopy: Record<LocalMethod, { title: string; detail: string; step: string }> = {
+  email: {
+    title: "Use email and password",
+    detail: "Type the email and password for this account.",
+    step: "Enter the email and password for your account.",
+  },
+  code: {
+    title: "Email me a code",
+    detail: "We'll email you a code.",
+    step: "Enter your email. We'll email you a code.",
+  },
+  passkey: {
+    title: "Use a passkey",
+    detail: "This device or a security key you already set up.",
+    step: "Your browser will ask for a passkey on this device or a security key.",
+  },
+  authenticator: {
+    title: "Use an authenticator app",
+    detail: "Email and password, then a code from your app.",
+    step: "Enter your email and password. Next, enter the code from your authenticator app.",
+  },
 };
 
 function errorText(error: AuthError) {
@@ -83,7 +100,8 @@ export function SignInPanel({
 }) {
   const router = useRouter();
   const available = localMethods(methods);
-  const [method, setMethod] = useState<LocalMethod>(available[0] ?? "email");
+  const canSwitch = available.length + social.length > 1;
+  const [method, setMethod] = useState<LocalMethod | null>(canSwitch ? null : (available[0] ?? null));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -113,8 +131,17 @@ export function SignInPanel({
     router.push(continuePath(authenticator, returnTo));
   }
 
-  function chooseMethod(next: LocalMethod) {
-    setMethod(next);
+  function chooseMethod(next: string) {
+    setMethod(next as LocalMethod);
+    setChallenge(false);
+    setUseBackup(false);
+    setAppCode("");
+    setError(null);
+    setMessage(null);
+  }
+
+  function startOver() {
+    setMethod(null);
     setChallenge(false);
     setUseBackup(false);
     setAppCode("");
@@ -161,8 +188,20 @@ export function SignInPanel({
   const signUpHref = clientId
     ? `/sign-up?client_id=${encodeURIComponent(clientId)}${returnTo ? `&return_to=${encodeURIComponent(returnTo)}` : ""}`
     : "/sign-up";
-  const alternates = available.filter((item) => item !== method);
+  const choosing = method === null && !challenge;
+  const choices: MethodChoice[] = available.map((item) => ({
+    id: item,
+    title: methodCopy[item].title,
+    detail: methodCopy[item].detail,
+  }));
   const passwordForm = (method === "email" || method === "authenticator") && !challenge;
+  const summary = challenge
+    ? useBackup
+      ? "Enter one of the backup codes you saved."
+      : "Enter the 6-digit code from your authenticator app."
+    : method
+      ? methodCopy[method].step
+      : description;
 
   return (
     <AuthScreen>
@@ -170,9 +209,11 @@ export function SignInPanel({
         <CardHeader className="justify-items-center px-5 pt-8 pb-2 text-center sm:px-8">
           <PortalMark imageUrl={imageUrl} title={title} />
           <CardTitle>
-            <h1 className="text-2xl font-semibold tracking-tight text-balance">Sign in to {title}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-balance">
+              {challenge ? (useBackup ? "Enter a backup code" : "Enter your authenticator code") : method ? methodCopy[method].title : `Sign in to ${title}`}
+            </h1>
           </CardTitle>
-          <CardDescription className="text-balance">{description}</CardDescription>
+          <CardDescription className="text-balance">{summary}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 px-5 pt-4 pb-6 sm:px-8">
           {error ? (
@@ -185,12 +226,17 @@ export function SignInPanel({
               {message}
             </p>
           ) : null}
-          <SocialButtons social={social} pending={pending} onSelect={startSocial} />
-          {social.length > 0 && available.length > 0 ? <OrDivider /> : null}
+          {choosing ? (
+            <>
+              <SocialButtons social={social} pending={pending} onSelect={startSocial} />
+              {social.length > 0 && choices.length > 0 ? <OrDivider /> : null}
+              <MethodChoices choices={choices} onSelect={chooseMethod} />
+            </>
+          ) : null}
           {available.length === 0 && social.length === 0 ? (
             <p className="text-center text-sm text-muted-foreground">Sign-in is not available right now.</p>
           ) : null}
-          {passwordForm && available.includes(method) ? (
+          {passwordForm && method && available.includes(method) ? (
             <form
               className="flex flex-col gap-4"
               onSubmit={(event) => {
@@ -231,6 +277,7 @@ export function SignInPanel({
               <Button type="submit" disabled={pending} className={authSubmitClass}>
                 Continue
               </Button>
+              {canSwitch ? <ChooseAnotherWay onClick={startOver} /> : null}
             </form>
           ) : null}
           {challenge ? (
@@ -262,7 +309,7 @@ export function SignInPanel({
               <Button
                 type="button"
                 variant="link"
-                className="h-auto px-1 py-1 text-sm"
+                className="h-auto self-center px-1 py-1 text-sm"
                 onClick={() => {
                   setUseBackup((current) => !current);
                   setAppCode("");
@@ -275,9 +322,6 @@ export function SignInPanel({
           ) : null}
           {method === "passkey" && available.includes("passkey") && !challenge ? (
             <div className="flex flex-col gap-4">
-              <p className="text-sm text-muted-foreground">
-                Your browser will ask for a passkey on this device or a security key.
-              </p>
               <Button
                 type="button"
                 disabled={pending}
@@ -287,8 +331,9 @@ export function SignInPanel({
                   void authClient.signIn.passkey().then((result) => finish(result, "passkey"));
                 }}
               >
-                Use a passkey
+                Continue
               </Button>
+              {canSwitch ? <ChooseAnotherWay onClick={startOver} /> : null}
             </div>
           ) : null}
           {method === "code" && available.includes("code") && !challenge ? (
@@ -337,16 +382,8 @@ export function SignInPanel({
               <Button type="submit" disabled={pending} className={authSubmitClass}>
                 {code ? "Continue" : "Email me a code"}
               </Button>
+              {canSwitch ? <ChooseAnotherWay onClick={startOver} /> : null}
             </form>
-          ) : null}
-          {alternates.length > 0 && !challenge ? (
-            <div className="flex flex-col items-center gap-1">
-              {alternates.map((item) => (
-                <Button key={item} type="button" variant="link" className="h-auto px-1 py-1 text-sm" onClick={() => chooseMethod(item)}>
-                  {methodLabels[item]}
-                </Button>
-              ))}
-            </div>
           ) : null}
         </CardContent>
         <CardFooter className="justify-center px-5 py-4 text-center text-sm text-muted-foreground sm:px-8">
