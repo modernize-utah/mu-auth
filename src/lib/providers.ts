@@ -97,6 +97,9 @@ export const SOCIAL_PROVIDERS = [
 
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
+/** Personal Microsoft accounts. The Entra app user audience is Consumer, which rejects /common. */
+export const MICROSOFT_TENANT_ID = "consumers";
+
 export function trustedOAuthProviderIds(): string[] {
   return SOCIAL_PROVIDERS.map((item) => item.provider);
 }

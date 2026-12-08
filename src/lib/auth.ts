@@ -10,7 +10,7 @@ import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { jwt } from "better-auth/plugins/jwt";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { username } from "better-auth/plugins/username";
-import { configuredSocialProviders, trustedOAuthProviderIds } from "@/lib/providers";
+import { configuredSocialProviders, MICROSOFT_TENANT_ID, trustedOAuthProviderIds } from "@/lib/providers";
 import { passkeyRelyingParty } from "@/lib/passkey-signup";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { createPasskeyRegistrationUser, resolvePasskeyRegistration } from "@/server/auth/passkey-signup";
@@ -41,7 +41,7 @@ function lazyPrisma(): PrismaClient {
 }
 
 function socialProviders() {
-  const providers: Record<string, { clientId: string; clientSecret: string }> = {};
+  const providers: Record<string, { clientId: string; clientSecret: string; tenantId?: string }> = {};
   for (const provider of configuredSocialProviders()) {
     if (provider.authenticator === "instagram") {
       continue;
@@ -51,7 +51,8 @@ function socialProviders() {
     if (!clientId || !clientSecret) {
       continue;
     }
-    providers[provider.provider] = { clientId, clientSecret };
+    providers[provider.provider] =
+      provider.provider === "microsoft" ? { clientId, clientSecret, tenantId: MICROSOFT_TENANT_ID } : { clientId, clientSecret };
   }
   return Object.keys(providers).length > 0 ? providers : undefined;
 }

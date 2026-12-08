@@ -1,11 +1,12 @@
 import { identityNeedsDetails } from "@/lib/identity";
-import { SOCIAL_PROVIDERS, trustedOAuthProviderIds } from "@/lib/providers";
+import { MICROSOFT_TENANT_ID, SOCIAL_PROVIDERS, trustedOAuthProviderIds } from "@/lib/providers";
 
 describe("oauth identity", () => {
   it("trusts every configured provider when linking by email", () => {
     expect(trustedOAuthProviderIds()).toEqual(SOCIAL_PROVIDERS.map((item) => item.provider));
     expect(trustedOAuthProviderIds()).toContain("google");
     expect(trustedOAuthProviderIds()).toContain("instagram");
+    expect(MICROSOFT_TENANT_ID).toBe("consumers");
   });
 
   it("asks for a name the provider did not supply", () => {
