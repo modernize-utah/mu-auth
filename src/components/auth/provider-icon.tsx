@@ -42,6 +42,16 @@ export function ProviderIcon({ provider, className }: { provider: string; classN
       </svg>
     );
   }
+  if (provider === "microsoft") {
+    return (
+      <svg viewBox="0 0 24 24" className={shared} aria-hidden="true">
+        <path fill="#F25022" d="M2 2h9.2v9.2H2z" />
+        <path fill="#7FBA00" d="M12.8 2H22v9.2h-9.2z" />
+        <path fill="#00A4EF" d="M2 12.8h9.2V22H2z" />
+        <path fill="#FFB900" d="M12.8 12.8H22V22h-9.2z" />
+      </svg>
+    );
+  }
   if (provider === "linkedin") {
     return (
       <svg viewBox="0 0 24 24" className={shared} aria-hidden="true">
