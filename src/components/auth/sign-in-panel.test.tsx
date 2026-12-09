@@ -4,10 +4,15 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SignInPanel } from "@/components/auth/sign-in-panel";
+import { authClient } from "@/lib/auth-client";
 import type { Authenticator } from "@/lib/providers";
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn() }),
+}));
+
+jest.mock("qrcode", () => ({
+  toCanvas: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock("../../lib/auth-client", () => ({
@@ -15,7 +20,7 @@ jest.mock("../../lib/auth-client", () => ({
     signIn: { email: jest.fn(), username: jest.fn(), emailOtp: jest.fn(), social: jest.fn(), passkey: jest.fn() },
     signOut: jest.fn(),
     emailOtp: { sendVerificationOtp: jest.fn() },
-    twoFactor: { verifyTotp: jest.fn(), verifyBackupCode: jest.fn() },
+    twoFactor: { enable: jest.fn(), verifyTotp: jest.fn(), verifyBackupCode: jest.fn() },
   },
 }));
 
@@ -76,5 +81,30 @@ describe("sign-in panel", () => {
 
     expect(screen.getByLabelText("Email address")).toBeVisible();
     expect(screen.getByLabelText("Password")).toBeVisible();
+  });
+
+  it("shows a QR code when the account has no authenticator app yet", async () => {
+    const emailSignIn = authClient.signIn.email as jest.Mock;
+    const enable = authClient.twoFactor.enable as jest.Mock;
+    emailSignIn.mockResolvedValue({ data: { user: { id: "user_1" } }, error: null });
+    enable.mockResolvedValue({
+      data: {
+        totpURI: "otpauth://totp/Modernize%20Utah:ada@example.com?secret=SECRETKEY&issuer=Modernize%20Utah",
+        backupCodes: ["AAAA-BBBB"],
+      },
+      error: null,
+    });
+    renderPanel();
+
+    await userEvent.click(screen.getByRole("button", { name: "Use an authenticator app" }));
+    await userEvent.type(screen.getByLabelText("Email address"), "ada@example.com");
+    await userEvent.type(screen.getByLabelText("Password"), "correct-horse");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByRole("heading", { name: "Set up your authenticator app" })).toBeVisible();
+    expect(screen.getByText("Scan this code with your authenticator app, then enter the 6-digit code it shows.")).toBeVisible();
+    expect(screen.getByText("SECRETKEY")).toBeVisible();
+    expect(emailSignIn).toHaveBeenCalledWith({ email: "ada@example.com", password: "correct-horse" });
+    expect(enable).toHaveBeenCalledWith({ password: "correct-horse", issuer: "Modernize Utah" });
   });
 });

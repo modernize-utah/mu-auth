@@ -1,5 +1,5 @@
 import { passkeyRelyingParty, passkeySignUpContext, readPasskeySignUpContext } from "@/lib/passkey-signup";
-import { PASSKEY_EMAIL_TAKEN, createPasskeyRegistrationUser, resolvePasskeyRegistration } from "@/server/auth/passkey-signup";
+import { PASSKEY_EMAIL_TAKEN, PASSKEY_SIGN_IN_AGAIN, createPasskeyRegistrationUser, resolvePasskeyRegistration } from "@/server/auth/passkey-signup";
 
 describe("passkey sign-up", () => {
   it("keeps production passkeys on mu-auth.org", () => {
@@ -75,5 +75,15 @@ describe("passkey sign-up", () => {
       createUser,
     });
     expect(createUser).not.toHaveBeenCalled();
+  });
+
+  it("asks a signed-out profile to sign in again", async () => {
+    await expect(
+      resolvePasskeyRegistration({
+        context: null,
+        sessionUser: null,
+        findUserByEmail: jest.fn(),
+      }),
+    ).rejects.toMatchObject({ message: PASSKEY_SIGN_IN_AGAIN });
   });
 });

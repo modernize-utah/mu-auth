@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AuthenticatorEnrollment } from "@/components/auth/authenticator-enrollment";
 import { AuthPolicies, AuthScreen, OrDivider, PortalMark, authControlClass, authSubmitClass } from "@/components/auth/auth-screen";
 import { ChooseAnotherWay, MethodChoices, type MethodChoice } from "@/components/auth/method-choices";
 import { SocialButtons, type SocialChoice } from "@/components/auth/social-buttons";
@@ -13,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import type { Authenticator } from "@/lib/providers";
-import { needsTwoFactor } from "@/lib/two-factor";
+import { needsTwoFactor, readAuthenticatorEnrollment } from "@/lib/two-factor";
 
 type AuthError = { message?: string } | null;
 type LocalMethod = "email" | "code" | "passkey" | "authenticator";
@@ -36,13 +37,13 @@ const methodCopy: Record<LocalMethod, { title: string; detail: string; step: str
   },
   authenticator: {
     title: "Use an authenticator app",
-    detail: "Email and password, then a code from your app.",
-    step: "Enter your email and password. Next, enter the code from your authenticator app.",
+    detail: "Email and password, then a code from an app. A QR code appears if you still need to add one.",
+    step: "Enter your email and password. Next you'll scan a QR code, or enter the code from the app you already use.",
   },
 };
 
-function errorText(error: AuthError) {
-  return error?.message || "Sign-in failed. Try again.";
+function errorText(error: AuthError, fallback = "Sign-in failed. Try again.") {
+  return error?.message || fallback;
 }
 
 function continuePath(authenticator: string, returnTo: string | null) {
@@ -108,6 +109,7 @@ export function SignInPanel({
   const [appCode, setAppCode] = useState("");
   const [useBackup, setUseBackup] = useState(false);
   const [challenge, setChallenge] = useState(false);
+  const [enrollment, setEnrollment] = useState<{ totpURI: string; backupCodes: string[] } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -134,6 +136,7 @@ export function SignInPanel({
   function chooseMethod(next: string) {
     setMethod(next as LocalMethod);
     setChallenge(false);
+    setEnrollment(null);
     setUseBackup(false);
     setAppCode("");
     setError(null);
@@ -143,6 +146,7 @@ export function SignInPanel({
   function startOver() {
     setMethod(null);
     setChallenge(false);
+    setEnrollment(null);
     setUseBackup(false);
     setAppCode("");
     setError(null);
@@ -161,8 +165,14 @@ export function SignInPanel({
       return;
     }
     if (intent === "authenticator") {
-      void authClient.signOut().finally(() => {
-        setError("This account has no authenticator app. Sign in with email and password, or set one up from your profile.");
+      void authClient.twoFactor.enable({ password, issuer: "Modernize Utah" }).then((enabled) => {
+        const next = readAuthenticatorEnrollment(enabled.data);
+        if (enabled.error || !next) {
+          setError(errorText(enabled.error, "Could not start the authenticator app."));
+          setPending(false);
+          return;
+        }
+        setEnrollment(next);
         setPending(false);
       });
       return;
@@ -194,14 +204,16 @@ export function SignInPanel({
     title: methodCopy[item].title,
     detail: methodCopy[item].detail,
   }));
-  const passwordForm = (method === "email" || method === "authenticator") && !challenge;
-  const summary = challenge
-    ? useBackup
-      ? "Enter one of the backup codes you saved."
-      : "Enter the 6-digit code from your authenticator app."
-    : method
-      ? methodCopy[method].step
-      : description;
+  const passwordForm = (method === "email" || method === "authenticator") && !challenge && !enrollment;
+  const summary = enrollment
+    ? "Scan the code, save the backup codes, then enter the 6-digit code from the app."
+    : challenge
+      ? useBackup
+        ? "Enter one of the backup codes you saved."
+        : "Enter the 6-digit code from your authenticator app."
+      : method
+        ? methodCopy[method].step
+        : description;
 
   return (
     <AuthScreen>
@@ -210,13 +222,21 @@ export function SignInPanel({
           <PortalMark imageUrl={imageUrl} title={title} />
           <CardTitle>
             <h1 className="text-2xl font-semibold tracking-tight text-balance">
-              {challenge ? (useBackup ? "Enter a backup code" : "Enter your authenticator code") : method ? methodCopy[method].title : `Sign in to ${title}`}
+              {enrollment
+                ? "Set up your authenticator app"
+                : challenge
+                  ? useBackup
+                    ? "Enter a backup code"
+                    : "Enter your authenticator code"
+                  : method
+                    ? methodCopy[method].title
+                    : `Sign in to ${title}`}
             </h1>
           </CardTitle>
           <CardDescription className="text-balance">{summary}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 px-5 pt-4 pb-6 sm:px-8">
-          {error ? (
+          {error && !enrollment ? (
             <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
@@ -244,7 +264,11 @@ export function SignInPanel({
                 begin();
                 const intent = method === "authenticator" ? "authenticator" : "password";
                 void authClient.signIn
-                  .email({ email, password, callbackURL: continuePath("email-password", returnTo) })
+                  .email({
+                    email,
+                    password,
+                    ...(intent === "password" ? { callbackURL: continuePath("email-password", returnTo) } : {}),
+                  })
                   .then((result) => afterPassword(result, intent));
               }}
             >
@@ -279,6 +303,19 @@ export function SignInPanel({
               </Button>
               {canSwitch ? <ChooseAnotherWay onClick={startOver} /> : null}
             </form>
+          ) : null}
+          {enrollment ? (
+            <AuthenticatorEnrollment
+              totpURI={enrollment.totpURI}
+              backupCodes={enrollment.backupCodes}
+              pending={pending}
+              error={error}
+              submitLabel="Continue"
+              onVerify={(code) => {
+                begin();
+                void authClient.twoFactor.verifyTotp({ code }).then((result) => finish(result, "email-password"));
+              }}
+            />
           ) : null}
           {challenge ? (
             <form

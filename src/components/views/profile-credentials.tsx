@@ -27,7 +27,11 @@ function passkeyLabel(passkey: PasskeyRow) {
 }
 
 function errorText(error: { message?: string } | null, fallback: string) {
-  return error?.message || fallback;
+  const message = error?.message || fallback;
+  if (message === "Unauthorized") {
+    return "Your sign-in expired. Sign out, sign in again, and try once more.";
+  }
+  return message;
 }
 
 export function ProfileCredentials({
