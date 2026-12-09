@@ -12,7 +12,6 @@ export const AUTHENTICATORS = [
   "linkedin",
   "github",
   "microsoft",
-  "prisma",
 ] as const;
 
 export type Authenticator = (typeof AUTHENTICATORS)[number];
@@ -37,7 +36,6 @@ export const AUTHENTICATOR_LABELS: Record<Authenticator, string> = {
   linkedin: "LinkedIn",
   github: "GitHub",
   microsoft: "Microsoft",
-  prisma: "Prisma",
 };
 
 export const SOCIAL_PROVIDERS = [
@@ -97,22 +95,7 @@ export const SOCIAL_PROVIDERS = [
     envId: "MICROSOFT_CLIENT_ID",
     envSecret: "MICROSOFT_CLIENT_SECRET",
   },
-  {
-    authenticator: "prisma",
-    provider: "prisma",
-    label: "Prisma",
-    envId: "PRISMA_CLIENT_ID",
-    envSecret: "PRISMA_CLIENT_SECRET",
-  },
 ] as const;
-
-/** Prisma Console registers this redirect URI. Production is https://mu-auth.org/api/auth/callbacks/prisma. */
-export const PRISMA_CALLBACK_PATH = "/api/auth/callbacks/prisma";
-
-export function prismaCallbackURL(baseURL: string | undefined) {
-  const origin = (baseURL || "https://mu-auth.org").replace(/\/$/, "");
-  return `${origin}${PRISMA_CALLBACK_PATH}`;
-}
 
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 

@@ -10,8 +10,7 @@ import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { jwt } from "better-auth/plugins/jwt";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { username } from "better-auth/plugins/username";
-import { readPrismaProfile } from "@/lib/prisma-profile";
-import { configuredSocialProviders, MICROSOFT_TENANT_ID, prismaCallbackURL, trustedOAuthProviderIds } from "@/lib/providers";
+import { configuredSocialProviders, MICROSOFT_TENANT_ID, trustedOAuthProviderIds } from "@/lib/providers";
 import { passkeyRelyingParty } from "@/lib/passkey-signup";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { authFactors } from "@/server/auth/factor-plugin";
@@ -45,7 +44,7 @@ function lazyPrisma(): PrismaClient {
 function socialProviders() {
   const providers: Record<string, { clientId: string; clientSecret: string; tenantId?: string }> = {};
   for (const provider of configuredSocialProviders()) {
-    if (provider.authenticator === "instagram" || provider.authenticator === "prisma") {
+    if (provider.authenticator === "instagram") {
       continue;
     }
     const clientId = process.env[provider.envId];
@@ -57,41 +56,6 @@ function socialProviders() {
       provider.provider === "microsoft" ? { clientId, clientSecret, tenantId: MICROSOFT_TENANT_ID } : { clientId, clientSecret };
   }
   return Object.keys(providers).length > 0 ? providers : undefined;
-}
-
-function prismaProvider(baseURL: string | undefined) {
-  const clientId = process.env.PRISMA_CLIENT_ID;
-  const clientSecret = process.env.PRISMA_CLIENT_SECRET;
-  if (!clientId || !clientSecret) {
-    return null;
-  }
-  return genericOAuth({
-    config: [
-      {
-        providerId: "prisma",
-        clientId,
-        clientSecret,
-        authorizationUrl: "https://auth.prisma.io/authorize",
-        tokenUrl: "https://auth.prisma.io/token",
-        // A published Prisma app cannot request OpenID scopes. workspace:admin is the scope that can read /v1/me.
-        scopes: ["workspace:admin", "offline_access"],
-        redirectURI: prismaCallbackURL(baseURL),
-        pkce: true,
-        getUserInfo: async (tokens) => {
-          if (!tokens.accessToken) {
-            return null;
-          }
-          const response = await fetch("https://api.prisma.io/v1/me", {
-            headers: { Authorization: `Bearer ${tokens.accessToken}`, Accept: "application/json" },
-          });
-          if (!response.ok) {
-            return null;
-          }
-          return readPrismaProfile(await response.json());
-        },
-      },
-    ],
-  });
 }
 
 function instagramProvider() {
@@ -139,7 +103,6 @@ function instagramProvider() {
 function buildAuth() {
   const baseURL = process.env.BETTER_AUTH_URL;
   const instagram = instagramProvider();
-  const prisma = prismaProvider(baseURL);
 
   return betterAuth({
     appName: "Modernize Utah",
@@ -326,7 +289,6 @@ function buildAuth() {
         },
       }),
       ...(instagram ? [instagram] : []),
-      ...(prisma ? [prisma] : []),
       nextCookies(),
     ],
   });

@@ -92,7 +92,7 @@ function DocumentationContent() {
                 <li>Email code</li>
                 <li>Passkey on this device, or a security key</li>
                 <li>Email and a code from an authenticator app</li>
-                <li>Google, Facebook, Instagram, X, Apple, LinkedIn, GitHub, and Prisma</li>
+                <li>Google, Facebook, Instagram, X, Apple, LinkedIn, and GitHub</li>
               </ul>
               <p>
                 They can also require a second step after the password. That step is an authenticator code, an email
@@ -437,7 +437,7 @@ return Response.json({
               <p>
                 <code>authenticator</code> is the method used for that application session, such as{" "}
                 <code>email-password</code>, <code>otp</code>, <code>passkey</code>, <code>email-authenticator</code>,{" "}
-                <code>google</code>, <code>github</code>, or <code>prisma</code>. A revoked or expired session returns{" "}
+                <code>google</code>, or <code>github</code>. A revoked or expired session returns{" "}
                 <code>invalid_token</code>.
               </p>
             </Section>
