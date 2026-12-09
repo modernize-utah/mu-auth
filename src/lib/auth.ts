@@ -10,6 +10,7 @@ import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { jwt } from "better-auth/plugins/jwt";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { username } from "better-auth/plugins/username";
+import { readPrismaProfile } from "@/lib/prisma-profile";
 import { configuredSocialProviders, MICROSOFT_TENANT_ID, prismaCallbackURL, trustedOAuthProviderIds } from "@/lib/providers";
 import { passkeyRelyingParty } from "@/lib/passkey-signup";
 import type { PrismaClient } from "@/generated/prisma/client";
@@ -70,13 +71,24 @@ function prismaProvider(baseURL: string | undefined) {
         providerId: "prisma",
         clientId,
         clientSecret,
-        discoveryUrl: "https://auth.prisma.io/.well-known/openid-configuration",
         authorizationUrl: "https://auth.prisma.io/authorize",
         tokenUrl: "https://auth.prisma.io/token",
-        userInfoUrl: "https://auth.prisma.io/userinfo",
-        scopes: ["email", "profile"],
+        // A published Prisma app cannot request OpenID scopes. workspace:admin is the scope that can read /v1/me.
+        scopes: ["workspace:admin", "offline_access"],
         redirectURI: prismaCallbackURL(baseURL),
         pkce: true,
+        getUserInfo: async (tokens) => {
+          if (!tokens.accessToken) {
+            return null;
+          }
+          const response = await fetch("https://api.prisma.io/v1/me", {
+            headers: { Authorization: `Bearer ${tokens.accessToken}`, Accept: "application/json" },
+          });
+          if (!response.ok) {
+            return null;
+          }
+          return readPrismaProfile(await response.json());
+        },
       },
     ],
   });
