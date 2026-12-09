@@ -10,7 +10,7 @@ import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { jwt } from "better-auth/plugins/jwt";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { username } from "better-auth/plugins/username";
-import { configuredSocialProviders, MICROSOFT_TENANT_ID, trustedOAuthProviderIds } from "@/lib/providers";
+import { configuredSocialProviders, MICROSOFT_TENANT_ID, prismaCallbackURL, trustedOAuthProviderIds } from "@/lib/providers";
 import { passkeyRelyingParty } from "@/lib/passkey-signup";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { authFactors } from "@/server/auth/factor-plugin";
@@ -44,7 +44,7 @@ function lazyPrisma(): PrismaClient {
 function socialProviders() {
   const providers: Record<string, { clientId: string; clientSecret: string; tenantId?: string }> = {};
   for (const provider of configuredSocialProviders()) {
-    if (provider.authenticator === "instagram") {
+    if (provider.authenticator === "instagram" || provider.authenticator === "prisma") {
       continue;
     }
     const clientId = process.env[provider.envId];
@@ -56,6 +56,30 @@ function socialProviders() {
       provider.provider === "microsoft" ? { clientId, clientSecret, tenantId: MICROSOFT_TENANT_ID } : { clientId, clientSecret };
   }
   return Object.keys(providers).length > 0 ? providers : undefined;
+}
+
+function prismaProvider(baseURL: string | undefined) {
+  const clientId = process.env.PRISMA_CLIENT_ID;
+  const clientSecret = process.env.PRISMA_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    return null;
+  }
+  return genericOAuth({
+    config: [
+      {
+        providerId: "prisma",
+        clientId,
+        clientSecret,
+        discoveryUrl: "https://auth.prisma.io/.well-known/openid-configuration",
+        authorizationUrl: "https://auth.prisma.io/authorize",
+        tokenUrl: "https://auth.prisma.io/token",
+        userInfoUrl: "https://auth.prisma.io/userinfo",
+        scopes: ["email", "profile"],
+        redirectURI: prismaCallbackURL(baseURL),
+        pkce: true,
+      },
+    ],
+  });
 }
 
 function instagramProvider() {
@@ -103,6 +127,7 @@ function instagramProvider() {
 function buildAuth() {
   const baseURL = process.env.BETTER_AUTH_URL;
   const instagram = instagramProvider();
+  const prisma = prismaProvider(baseURL);
 
   return betterAuth({
     appName: "Modernize Utah",
@@ -289,6 +314,7 @@ function buildAuth() {
         },
       }),
       ...(instagram ? [instagram] : []),
+      ...(prisma ? [prisma] : []),
       nextCookies(),
     ],
   });

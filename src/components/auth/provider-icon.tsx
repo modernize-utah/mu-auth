@@ -42,6 +42,16 @@ export function ProviderIcon({ provider, className }: { provider: string; classN
       </svg>
     );
   }
+  if (provider === "prisma") {
+    return (
+      <svg viewBox="0 0 24 24" className={shared} aria-hidden="true">
+        <path
+          fill="currentColor"
+          d="M21.8 18.3 13.55.76a1.06 1.06 0 0 0-1.84 0L.2 22.5c-.65 1.24.25 2.75 1.63 2.5l9.46-1.67a1.06 1.06 0 0 1 .37 0l9.5 1.68c1.39.25 2.29-1.27 1.65-2.51l-1-1.19Z"
+        />
+      </svg>
+    );
+  }
   if (provider === "microsoft") {
     return (
       <svg viewBox="0 0 24 24" className={shared} aria-hidden="true">

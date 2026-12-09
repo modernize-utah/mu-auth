@@ -14,7 +14,7 @@ Better Auth stores the identity: users, passwords, and provider connections. The
 - Email code
 - Passkey on this device, or a security key
 - Authenticator app, checked after email and password when the person has enrolled one
-- Google, Facebook, Instagram, X, Apple, LinkedIn, and GitHub, when that provider's client id and secret are set
+- Google, Facebook, Instagram, X, Apple, LinkedIn, GitHub, and Prisma, when that provider's client id and secret are set
 
 Social buttons appear only for providers that have credentials. The first sign-up creates the person and a personal account.
 

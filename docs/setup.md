@@ -47,7 +47,7 @@ openssl rand -base64 32
 
 Put the result in `BETTER_AUTH_SECRET`. Set `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` to `http://localhost:3000`. Set `AUTH_EMAIL_MODE=log` so email codes print in the server console. That mode is refused in production. Replace `sendAuthEmail` before you rely on email sign-in in a deployed app.
 
-Password sign-in works without email delivery. Google needs a Google OAuth client whose redirect URI is `http://localhost:3000/api/auth/callback/google`, with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local`. Passkeys are created during sign-up or from Profile. The browser asks for a biometric check, a device PIN, or a security key. A passkey created on localhost does not work on `mu-auth.org`. An authenticator app can be enrolled during sign-up or from Profile, and then email-and-password sign-in asks for its code.
+Password sign-in works without email delivery. Google needs a Google OAuth client whose redirect URI is `http://localhost:3000/api/auth/callback/google`, with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local`. Prisma needs `PRISMA_CLIENT_ID` and `PRISMA_CLIENT_SECRET`. Its redirect URI is `${BETTER_AUTH_URL}/api/auth/callbacks/prisma`, which is `https://mu-auth.org/api/auth/callbacks/prisma` in production. Passkeys are created during sign-up or from Profile. The browser asks for a biometric check, a device PIN, or a security key. A passkey created on localhost does not work on `mu-auth.org`. An authenticator app can be enrolled during sign-up or from Profile, and then email-and-password sign-in asks for its code.
 
 The first sign-up creates the user, a tenant, and an owner membership. No webhook is required.
 
