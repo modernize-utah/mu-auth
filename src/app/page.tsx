@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
 import { PublicFooter } from "@/components/layout/legal-article";
 import { PublicFrameFallback, PublicHeader } from "@/components/layout/public-header";
+import { BrandMark } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { readPublicSession } from "@/server/auth/public-session";
 
@@ -40,6 +41,7 @@ async function HomeScreen() {
 function HomeIntro({ signedIn }: { signedIn: boolean }) {
   return (
     <section className="flex max-w-2xl flex-col gap-4">
+      <BrandMark className="h-16" />
       <h1 className="text-4xl font-semibold tracking-tight text-balance md:text-5xl">
         One sign-in for Modernize Utah
       </h1>

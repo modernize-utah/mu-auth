@@ -205,7 +205,7 @@ export function SignInPanel({
 
   return (
     <AuthScreen>
-      <Card className="w-full gap-0 rounded-2xl py-0 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.45)] ring-foreground/5">
+      <Card className="w-full gap-0 rounded-2xl py-0 shadow-[0_24px_60px_-28px_rgba(19,26,42,0.45)] ring-foreground/5">
         <CardHeader className="justify-items-center px-5 pt-8 pb-2 text-center sm:px-8">
           <PortalMark imageUrl={imageUrl} title={title} />
           <CardTitle>

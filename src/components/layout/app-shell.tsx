@@ -3,6 +3,7 @@
 import { MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BrandMark } from "@/components/brand-mark";
 import { AccountMenu } from "@/components/layout/account-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -54,7 +55,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-full flex-1">
       <aside className="hidden w-60 shrink-0 border-r border-border p-4 md:block">
-        <p className="px-2.5 pb-4 text-sm font-semibold">Portal</p>
+        <Link href="/" className="mb-4 flex items-center gap-2 px-2.5 text-sm font-semibold">
+          <BrandMark />
+          Modernize Utah
+        </Link>
         <NavLinks />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -68,14 +72,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </SheetTrigger>
               <SheetContent side="left">
                 <SheetHeader>
-                  <SheetTitle>Portal</SheetTitle>
+                  <SheetTitle>Modernize Utah</SheetTitle>
                 </SheetHeader>
                 <div className="px-4">
                   <NavLinks onNavigate={() => setOpen(false)} />
                 </div>
               </SheetContent>
             </Sheet>
-            <p className="text-sm font-semibold">Portal</p>
+            <Link href="/" className="flex items-center gap-2 text-sm font-semibold">
+              <BrandMark className="h-7" />
+              Modernize Utah
+            </Link>
           </div>
           <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />

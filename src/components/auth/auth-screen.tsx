@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandMark } from "@/components/brand-mark";
 
 const policies = [
   { href: "/privacy", label: "Privacy" },
@@ -11,10 +12,10 @@ export const authSubmitClass = "h-11 w-full text-base";
 
 export function AuthScreen({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-dvh flex-col bg-[oklch(0.975_0.01_250)] text-foreground dark:bg-[oklch(0.17_0.015_260)]">
+    <div className="relative flex min-h-dvh flex-col bg-background text-foreground">
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-[30%] top-[4%] h-[82%] w-[62%] -rotate-6 rounded-[2.75rem] border border-foreground/10 bg-white/50 dark:bg-white/5" />
-        <div className="absolute -right-[26%] top-[14%] h-[72%] w-[54%] rotate-6 rounded-[2.75rem] border border-foreground/10" />
+        <div className="absolute -left-[30%] top-[4%] h-[82%] w-[62%] -rotate-6 rounded-[2.75rem] border border-primary/15 bg-primary/5" />
+        <div className="absolute -right-[26%] top-[14%] h-[72%] w-[54%] rotate-6 rounded-[2.75rem] border border-primary/10 bg-accent/70" />
       </div>
       <main id="main" className="relative flex w-full flex-1 flex-col items-center px-4 py-6 sm:px-6 sm:py-10">
         <div className="my-auto flex w-full max-w-[26.5rem] flex-col gap-6">{children}</div>
@@ -56,16 +57,9 @@ export function OrDivider() {
   );
 }
 
-export function PortalMark({ imageUrl, title }: { imageUrl: string | null; title: string }) {
+export function PortalMark({ imageUrl }: { imageUrl: string | null; title: string }) {
   if (imageUrl) {
     return <img src={imageUrl} alt="" className="mb-4 size-12 rounded-xl object-cover" />;
   }
-  return (
-    <div
-      className="mb-4 flex size-12 items-center justify-center rounded-xl bg-foreground text-sm font-semibold tracking-tight text-background"
-      aria-hidden="true"
-    >
-      {title.slice(0, 1).toUpperCase()}
-    </div>
-  );
+  return <BrandMark className="mb-4 h-16" />;
 }

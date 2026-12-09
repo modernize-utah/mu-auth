@@ -3,6 +3,7 @@
 import { MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -20,7 +21,10 @@ export function PublicFrameFallback() {
   return (
     <header className="border-b border-border">
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center px-4 md:px-6">
-        <p className="text-sm font-semibold tracking-tight">Modernize Utah</p>
+        <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+          <BrandMark />
+          Modernize Utah
+        </p>
       </div>
     </header>
   );
@@ -31,7 +35,8 @@ export function PublicHeader() {
   return (
     <header className="border-b border-border">
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4 md:px-6">
-        <Link href="/" className="text-sm font-semibold tracking-tight">
+        <Link href="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+          <BrandMark />
           Modernize Utah
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-2 md:flex">

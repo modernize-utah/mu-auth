@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
@@ -19,6 +19,13 @@ export const metadata: Metadata = {
     template: "%s · Modernize Utah",
   },
   description: "Shared sign-in for Modernize Utah applications.",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f9fc" },
+    { media: "(prefers-color-scheme: dark)", color: "#131a2a" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

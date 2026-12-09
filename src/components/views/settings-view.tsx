@@ -13,8 +13,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 const emptyBrand: TenantBrand = {
   name: "",
   slug: "",
-  primary: "#18181b",
-  foreground: "#fafafa",
+  primary: "#2764e6",
+  foreground: "#ffffff",
   radius: "0.625rem",
   logoUrl: null,
 };
