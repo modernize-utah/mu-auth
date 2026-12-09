@@ -3,6 +3,7 @@ export const AUTHENTICATORS = [
   "email-password",
   "otp",
   "passkey",
+  "email-authenticator",
   "google",
   "facebook",
   "instagram",
@@ -15,7 +16,7 @@ export const AUTHENTICATORS = [
 
 export type Authenticator = (typeof AUTHENTICATORS)[number];
 
-export const LOCAL_AUTHENTICATORS = ["email-password", "otp", "passkey"] as const satisfies readonly Authenticator[];
+export const LOCAL_AUTHENTICATORS = ["email-password", "otp", "passkey", "email-authenticator"] as const satisfies readonly Authenticator[];
 
 export function isAuthenticator(value: string): value is Authenticator {
   return (AUTHENTICATORS as readonly string[]).includes(value);
@@ -26,6 +27,7 @@ export const AUTHENTICATOR_LABELS: Record<Authenticator, string> = {
   "email-password": "Email and password",
   otp: "Email code",
   passkey: "Passkey",
+  "email-authenticator": "Email and authenticator",
   google: "Google",
   facebook: "Facebook",
   instagram: "Instagram",

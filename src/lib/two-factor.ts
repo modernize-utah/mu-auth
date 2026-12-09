@@ -1,3 +1,13 @@
+export function readSecondFactor(data: unknown): "otp" | "passkey" | null {
+  if (!data || typeof data !== "object" || !("secondFactor" in data)) {
+    return null;
+  }
+  if (data.secondFactor === "otp" || data.secondFactor === "passkey") {
+    return data.secondFactor;
+  }
+  return null;
+}
+
 export function needsTwoFactor(data: unknown): boolean {
   return Boolean(
     data && typeof data === "object" && "twoFactorRedirect" in data && data.twoFactorRedirect,

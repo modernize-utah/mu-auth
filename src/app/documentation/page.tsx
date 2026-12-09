@@ -86,14 +86,18 @@ function DocumentationContent() {
                 Create an identity at <Link href="/sign-up">sign-up</Link>, then return through{" "}
                 <Link href="/sign-in">sign-in</Link>. The first sign-up also creates a personal account.
               </p>
-              <p>These methods are available for every application:</p>
+              <p>A person turns these methods on from their profile. Any method that is on can sign them in by itself:</p>
               <ul>
                 <li>Email and password. A password is 12 to 128 characters.</li>
                 <li>Email code</li>
                 <li>Passkey on this device, or a security key</li>
-                <li>Authenticator app, after email and password, when the person has enrolled one</li>
+                <li>Email and a code from an authenticator app</li>
                 <li>Google, Facebook, Instagram, X, Apple, LinkedIn, and GitHub</li>
               </ul>
+              <p>
+                They can also require a second step after the password. That step is an authenticator code, an email
+                code, or a passkey. The other methods still sign them in on their own.
+              </p>
               <p>A social button appears when this portal has credentials for that provider.</p>
               <p>
                 When an application sends you here, confirm <strong>Continue</strong>. That confirmation applies to
@@ -432,7 +436,7 @@ return Response.json({
 }`}</CodeBlock>
               <p>
                 <code>authenticator</code> is the method used for that application session, such as{" "}
-                <code>email-password</code>, <code>otp</code>, <code>passkey</code>,{" "}
+                <code>email-password</code>, <code>otp</code>, <code>passkey</code>, <code>email-authenticator</code>,{" "}
                 <code>google</code>, or <code>github</code>. A revoked or expired session returns{" "}
                 <code>invalid_token</code>.
               </p>

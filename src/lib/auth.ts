@@ -13,6 +13,7 @@ import { username } from "better-auth/plugins/username";
 import { configuredSocialProviders, MICROSOFT_TENANT_ID, trustedOAuthProviderIds } from "@/lib/providers";
 import { passkeyRelyingParty } from "@/lib/passkey-signup";
 import type { PrismaClient } from "@/generated/prisma/client";
+import { authFactors } from "@/server/auth/factor-plugin";
 import { createPasskeyRegistrationUser, resolvePasskeyRegistration } from "@/server/auth/passkey-signup";
 import { sendAuthEmail } from "@/server/auth/mailer";
 import { getPrisma } from "@/server/db/client";
@@ -272,6 +273,7 @@ function buildAuth() {
         issuer: "Modernize Utah",
         allowPasswordless: true,
       }),
+      authFactors(),
       jwt({
         jwt: {
           issuer: baseURL,

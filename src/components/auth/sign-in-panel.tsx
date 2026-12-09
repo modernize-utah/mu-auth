@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AuthenticatorEnrollment } from "@/components/auth/authenticator-enrollment";
 import { AuthPolicies, AuthScreen, OrDivider, PortalMark, authControlClass, authSubmitClass } from "@/components/auth/auth-screen";
 import { ChooseAnotherWay, MethodChoices, type MethodChoice } from "@/components/auth/method-choices";
 import { SocialButtons, type SocialChoice } from "@/components/auth/social-buttons";
@@ -14,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import type { Authenticator } from "@/lib/providers";
-import { needsTwoFactor, readAuthenticatorEnrollment } from "@/lib/two-factor";
+import { needsTwoFactor, readSecondFactor } from "@/lib/two-factor";
 
 type AuthError = { message?: string } | null;
 type LocalMethod = "email" | "code" | "passkey" | "authenticator";
@@ -37,8 +36,8 @@ const methodCopy: Record<LocalMethod, { title: string; detail: string; step: str
   },
   authenticator: {
     title: "Use an authenticator app",
-    detail: "Email and password, then a code from an app. A QR code appears if you still need to add one.",
-    step: "Enter your email and password. Next you'll scan a QR code, or enter the code from the app you already use.",
+    detail: "Email and a code from an app.",
+    step: "Enter your email and the 6-digit code from your authenticator app.",
   },
 };
 
@@ -65,7 +64,7 @@ function localMethods(methods: Authenticator[]): LocalMethod[] {
   if (methods.includes("passkey")) {
     next.push("passkey");
   }
-  if (methods.includes("email-password")) {
+  if (methods.includes("email-authenticator")) {
     next.push("authenticator");
   }
   return next;
@@ -106,10 +105,11 @@ export function SignInPanel({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
   const [appCode, setAppCode] = useState("");
   const [useBackup, setUseBackup] = useState(false);
   const [challenge, setChallenge] = useState(false);
-  const [enrollment, setEnrollment] = useState<{ totpURI: string; backupCodes: string[] } | null>(null);
+  const [secondFactor, setSecondFactor] = useState<"otp" | "passkey" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -136,9 +136,11 @@ export function SignInPanel({
   function chooseMethod(next: string) {
     setMethod(next as LocalMethod);
     setChallenge(false);
-    setEnrollment(null);
+    setSecondFactor(null);
     setUseBackup(false);
     setAppCode("");
+    setCode("");
+    setCodeSent(false);
     setError(null);
     setMessage(null);
   }
@@ -146,14 +148,16 @@ export function SignInPanel({
   function startOver() {
     setMethod(null);
     setChallenge(false);
-    setEnrollment(null);
+    setSecondFactor(null);
     setUseBackup(false);
     setAppCode("");
+    setCode("");
+    setCodeSent(false);
     setError(null);
     setMessage(null);
   }
 
-  function afterPassword(result: { data: unknown; error: AuthError }, intent: "password" | "authenticator") {
+  function afterPassword(result: { data: unknown; error: AuthError }) {
     if (result.error) {
       setError(errorText(result.error));
       setPending(false);
@@ -164,17 +168,11 @@ export function SignInPanel({
       setPending(false);
       return;
     }
-    if (intent === "authenticator") {
-      void authClient.twoFactor.enable({ password, issuer: "Modernize Utah" }).then((enabled) => {
-        const next = readAuthenticatorEnrollment(enabled.data);
-        if (enabled.error || !next) {
-          setError(errorText(enabled.error, "Could not start the authenticator app."));
-          setPending(false);
-          return;
-        }
-        setEnrollment(next);
-        setPending(false);
-      });
+    const step = readSecondFactor(result.data);
+    if (step) {
+      setSecondFactor(step);
+      setMessage(step === "otp" ? "Enter the code from your email. Local log delivery prints it in the server console." : null);
+      setPending(false);
       return;
     }
     router.push(continuePath("email-password", returnTo));
@@ -204,16 +202,21 @@ export function SignInPanel({
     title: methodCopy[item].title,
     detail: methodCopy[item].detail,
   }));
-  const passwordForm = (method === "email" || method === "authenticator") && !challenge && !enrollment;
-  const summary = enrollment
-    ? "Scan the code, save the backup codes, then enter the 6-digit code from the app."
-    : challenge
-      ? useBackup
-        ? "Enter one of the backup codes you saved."
-        : "Enter the 6-digit code from your authenticator app."
-      : method
-        ? methodCopy[method].step
-        : description;
+  const passwordForm = method === "email" && !challenge && !secondFactor;
+  const authenticatorForm = method === "authenticator" && !challenge && !secondFactor;
+  const summary = secondFactor === "otp"
+    ? "Enter the code we emailed after your password."
+    : secondFactor === "passkey"
+      ? "Use the passkey for this account."
+        : challenge
+        ? useBackup
+          ? "Enter one of the backup codes you saved."
+          : "Enter the 6-digit code from your authenticator app."
+        : method === "code" && codeSent
+          ? "Enter the code from your email. Local log delivery prints it in the server console."
+          : method
+            ? methodCopy[method].step
+            : description;
 
   return (
     <AuthScreen>
@@ -222,21 +225,25 @@ export function SignInPanel({
           <PortalMark imageUrl={imageUrl} title={title} />
           <CardTitle>
             <h1 className="text-2xl font-semibold tracking-tight text-balance">
-              {enrollment
-                ? "Set up your authenticator app"
-                : challenge
-                  ? useBackup
-                    ? "Enter a backup code"
-                    : "Enter your authenticator code"
-                  : method
-                    ? methodCopy[method].title
-                    : `Sign in to ${title}`}
+              {secondFactor === "otp"
+                ? "Enter the email code"
+                : secondFactor === "passkey"
+                  ? "Confirm with your passkey"
+                    : challenge
+                    ? useBackup
+                      ? "Enter a backup code"
+                      : "Enter your authenticator code"
+                    : method === "code" && codeSent
+                      ? "Enter your code"
+                      : method
+                        ? methodCopy[method].title
+                        : `Sign in to ${title}`}
             </h1>
           </CardTitle>
           <CardDescription className="text-balance">{summary}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 px-5 pt-4 pb-6 sm:px-8">
-          {error && !enrollment ? (
+          {error ? (
             <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
@@ -262,14 +269,13 @@ export function SignInPanel({
               onSubmit={(event) => {
                 event.preventDefault();
                 begin();
-                const intent = method === "authenticator" ? "authenticator" : "password";
                 void authClient.signIn
                   .email({
                     email,
                     password,
-                    ...(intent === "password" ? { callbackURL: continuePath("email-password", returnTo) } : {}),
+                    callbackURL: continuePath("email-password", returnTo),
                   })
-                  .then((result) => afterPassword(result, intent));
+                  .then((result) => afterPassword(result));
               }}
             >
               <Field id="sign-in-email" label="Email address">
@@ -304,18 +310,95 @@ export function SignInPanel({
               {canSwitch ? <ChooseAnotherWay onClick={startOver} /> : null}
             </form>
           ) : null}
-          {enrollment ? (
-            <AuthenticatorEnrollment
-              totpURI={enrollment.totpURI}
-              backupCodes={enrollment.backupCodes}
-              pending={pending}
-              error={error}
-              submitLabel="Continue"
-              onVerify={(code) => {
+          {authenticatorForm && available.includes("authenticator") ? (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
                 begin();
-                void authClient.twoFactor.verifyTotp({ code }).then((result) => finish(result, "email-password"));
+                void authClient
+                  .$fetch("/sign-in/email-authenticator", {
+                    method: "POST",
+                    body: { email, code: appCode.trim() },
+                  })
+                  .then((result) => finish(result, "email-authenticator"));
               }}
-            />
+            >
+              <Field id="authenticator-email" label="Email address">
+                <Input
+                  id="authenticator-email"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="Enter your email address"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className={authControlClass}
+                />
+              </Field>
+              <Field id="authenticator-code" label="Authenticator code">
+                <Input
+                  id="authenticator-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  value={appCode}
+                  onChange={(event) => setAppCode(event.target.value)}
+                  className={authControlClass}
+                />
+              </Field>
+              <Button type="submit" disabled={pending || appCode.trim().length === 0} className={authSubmitClass}>
+                Continue
+              </Button>
+              {canSwitch ? <ChooseAnotherWay onClick={startOver} /> : null}
+            </form>
+          ) : null}
+          {secondFactor === "otp" ? (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                begin();
+                void authClient
+                  .$fetch("/sign-in/second-factor/otp", {
+                    method: "POST",
+                    body: { code: appCode.trim() },
+                  })
+                  .then((result) => finish(result, "email-password"));
+              }}
+            >
+              <Field id="second-factor-code" label="Email code">
+                <Input
+                  id="second-factor-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  value={appCode}
+                  onChange={(event) => setAppCode(event.target.value)}
+                  className={authControlClass}
+                />
+              </Field>
+              <Button type="submit" disabled={pending || appCode.trim().length === 0} className={authSubmitClass}>
+                Continue
+              </Button>
+            </form>
+          ) : null}
+          {secondFactor === "passkey" ? (
+            <div className="flex flex-col gap-4">
+              <Button
+                type="button"
+                disabled={pending}
+                className={authSubmitClass}
+                onClick={() => {
+                  begin();
+                  void authClient.signIn.passkey().then((result) => finish(result, "email-password"));
+                }}
+              >
+                Use your passkey
+              </Button>
+            </div>
           ) : null}
           {challenge ? (
             <form
@@ -379,45 +462,53 @@ export function SignInPanel({
               onSubmit={(event) => {
                 event.preventDefault();
                 begin();
-                const sent = code
-                  ? authClient.signIn.emailOtp({ email, otp: code }).then((result) => finish(result, "otp"))
-                  : authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" }).then((result) => {
-                      if (result.error) {
-                        setError(errorText(result.error));
-                        return;
-                      }
-                      setMessage("Enter the code from your email. Local log delivery prints it in the server console.");
+                if (!codeSent) {
+                  void authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" }).then((result) => {
+                    if (result.error) {
+                      setError(errorText(result.error));
                       setPending(false);
-                    });
-                void sent;
+                      return;
+                    }
+                    setCode("");
+                    setCodeSent(true);
+                    setPending(false);
+                  });
+                  return;
+                }
+                void authClient.signIn.emailOtp({ email, otp: code.trim() }).then((result) => finish(result, "otp"));
               }}
             >
-              <Field id="otp-email" label="Email address">
-                <Input
-                  id="otp-email"
-                  type="email"
-                  autoComplete="email"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  placeholder="Enter your email address"
-                  required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  className={authControlClass}
-                />
-              </Field>
-              <Field id="otp-code" label="Code">
-                <Input
-                  id="otp-code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={code}
-                  onChange={(event) => setCode(event.target.value)}
-                  className={authControlClass}
-                />
-              </Field>
-              <Button type="submit" disabled={pending} className={authSubmitClass}>
-                {code ? "Continue" : "Email me a code"}
+              {codeSent ? (
+                <Field id="otp-code" label="Code">
+                  <Input
+                    id="otp-code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    required
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    className={authControlClass}
+                  />
+                </Field>
+              ) : (
+                <Field id="otp-email" label="Email address">
+                  <Input
+                    id="otp-email"
+                    type="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder="Enter your email address"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className={authControlClass}
+                  />
+                </Field>
+              )}
+              <Button type="submit" disabled={pending || (codeSent && code.trim().length === 0)} className={authSubmitClass}>
+                {codeSent ? "Continue" : "Email me a code"}
               </Button>
               {canSwitch ? <ChooseAnotherWay onClick={startOver} /> : null}
             </form>

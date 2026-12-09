@@ -24,7 +24,7 @@ const methodChoices: MethodChoice[] = [
   { id: "code", title: "Email me a code", detail: "We'll email you a code. No password." },
   { id: "device", title: "Use this device", detail: "Face ID, Touch ID, Windows Hello, or this device's PIN." },
   { id: "key", title: "Use a security key", detail: "A hardware key you plug in or tap." },
-  { id: "authenticator", title: "Use an authenticator app", detail: "Create a password, then scan a QR code into an app." },
+  { id: "authenticator", title: "Use an authenticator app", detail: "Create a password and scan a QR code. Either one can sign you in." },
 ];
 
 const methodLabels = Object.fromEntries(methodChoices.map((choice) => [choice.id, choice.title])) as Record<SignUpMethod, string>;
@@ -54,7 +54,7 @@ function stepDescription(method: SignUpMethod) {
   if (method === "key") {
     return "Enter your name and email. Have your security key ready.";
   }
-  return "Enter your name, email, and a password. The next screen is a QR code for your authenticator app.";
+  return "Enter your name, email, and a password. The next screen adds an authenticator app you can use with your email.";
 }
 
 export function SignUpPanel({
@@ -156,12 +156,20 @@ export function SignUpPanel({
               onVerify={(appCode) => {
                 setPending(true);
                 setError(null);
-                void authClient.twoFactor.verifyTotp({ code: appCode }).then((result) => {
+                void authClient.twoFactor.verifyTotp({ code: appCode }).then(async (result) => {
                   if (result.error) {
                     setError(errorText(result.error, "That code was not accepted."));
                     setPending(false);
                     return;
                   }
+                  await fetch("/api/bff/profile/factors", {
+                    method: "PATCH",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({
+                      singleFactors: ["email-password", "provider", "otp", "email-authenticator"],
+                      secondFactor: null,
+                    }),
+                  });
                   router.push(continuePath(returnTo, "email-password"));
                 });
               }}

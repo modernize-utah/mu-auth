@@ -11,20 +11,17 @@ jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 
-jest.mock("qrcode", () => ({
-  toCanvas: jest.fn().mockResolvedValue(undefined),
-}));
-
 jest.mock("../../lib/auth-client", () => ({
   authClient: {
     signIn: { email: jest.fn(), username: jest.fn(), emailOtp: jest.fn(), social: jest.fn(), passkey: jest.fn() },
     signOut: jest.fn(),
+    $fetch: jest.fn(),
     emailOtp: { sendVerificationOtp: jest.fn() },
     twoFactor: { enable: jest.fn(), verifyTotp: jest.fn(), verifyBackupCode: jest.fn() },
   },
 }));
 
-const methods: Authenticator[] = ["email-password", "username-password", "otp", "passkey"];
+const methods: Authenticator[] = ["email-password", "username-password", "otp", "passkey", "email-authenticator"];
 
 function renderPanel(social: Array<{ authenticator: Authenticator; provider: string; label: string }> = []) {
   return render(
@@ -80,31 +77,50 @@ describe("sign-in panel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Use an authenticator app" }));
 
     expect(screen.getByLabelText("Email address")).toBeVisible();
-    expect(screen.getByLabelText("Password")).toBeVisible();
+    expect(screen.getByLabelText("Authenticator code")).toBeVisible();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 
-  it("shows a QR code when the account has no authenticator app yet", async () => {
-    const emailSignIn = authClient.signIn.email as jest.Mock;
-    const enable = authClient.twoFactor.enable as jest.Mock;
-    emailSignIn.mockResolvedValue({ data: { user: { id: "user_1" } }, error: null });
-    enable.mockResolvedValue({
-      data: {
-        totpURI: "otpauth://totp/Modernize%20Utah:ada@example.com?secret=SECRETKEY&issuer=Modernize%20Utah",
-        backupCodes: ["AAAA-BBBB"],
-      },
-      error: null,
-    });
+  it("shows the email code field only after the code is requested", async () => {
+    const sendCode = authClient.emailOtp.sendVerificationOtp as jest.Mock;
+    const signInWithCode = authClient.signIn.emailOtp as jest.Mock;
+    sendCode.mockResolvedValue({ data: { success: true }, error: null });
+    signInWithCode.mockResolvedValue({ data: { token: "session" }, error: null });
+    renderPanel();
+
+    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+
+    expect(screen.getByRole("heading", { name: "Email me a code" })).toBeVisible();
+    expect(screen.getByLabelText("Email address")).toBeVisible();
+    expect(screen.queryByLabelText("Code")).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Email address"), "ada@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+
+    expect(sendCode).toHaveBeenCalledWith({ email: "ada@example.com", type: "sign-in" });
+    expect(screen.queryByLabelText("Email address")).not.toBeInTheDocument();
+    expect(await screen.findByLabelText("Code")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Enter your code" })).toBeVisible();
+
+    await userEvent.type(screen.getByLabelText("Code"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(signInWithCode).toHaveBeenCalledWith({ email: "ada@example.com", otp: "123456" });
+  });
+
+  it("signs in with an email and authenticator code", async () => {
+    const fetchSignIn = authClient.$fetch as jest.Mock;
+    fetchSignIn.mockResolvedValue({ data: { status: true }, error: null });
     renderPanel();
 
     await userEvent.click(screen.getByRole("button", { name: "Use an authenticator app" }));
     await userEvent.type(screen.getByLabelText("Email address"), "ada@example.com");
-    await userEvent.type(screen.getByLabelText("Password"), "correct-horse");
+    await userEvent.type(screen.getByLabelText("Authenticator code"), "123456");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByRole("heading", { name: "Set up your authenticator app" })).toBeVisible();
-    expect(screen.getByText("Scan this code with your authenticator app, then enter the 6-digit code it shows.")).toBeVisible();
-    expect(screen.getByText("SECRETKEY")).toBeVisible();
-    expect(emailSignIn).toHaveBeenCalledWith({ email: "ada@example.com", password: "correct-horse" });
-    expect(enable).toHaveBeenCalledWith({ password: "correct-horse", issuer: "Modernize Utah" });
+    expect(fetchSignIn).toHaveBeenCalledWith("/sign-in/email-authenticator", {
+      method: "POST",
+      body: { email: "ada@example.com", code: "123456" },
+    });
   });
 });
