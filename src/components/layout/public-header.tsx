@@ -19,7 +19,7 @@ function currentPath(pathname: string, href: string) {
 
 export function PublicFrameFallback() {
   return (
-    <header className="border-b border-border">
+    <header className="shrink-0 border-b border-border">
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center px-4 md:px-6">
         <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
           <BrandMark />
@@ -33,7 +33,7 @@ export function PublicFrameFallback() {
 export function PublicHeader() {
   const pathname = usePathname();
   return (
-    <header className="border-b border-border">
+    <header className="shrink-0 border-b border-border">
       <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4 md:px-6">
         <Link href="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
           <BrandMark />

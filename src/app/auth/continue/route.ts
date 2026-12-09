@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { getAuth } from "@/lib/auth";
 import { identityNeedsDetails } from "@/lib/identity";
 import { isAuthenticator } from "@/lib/providers";
+import { missingSessionSignInUrl } from "@/lib/embedded-session";
 import { safeInternalPath } from "@/lib/return-to";
 import { getPrisma } from "@/server/db/client";
 
@@ -19,11 +20,7 @@ export async function GET(request: Request) {
   const session = await current.api.getSession({ headers: await headers() });
   if (!session) {
     metric("auth.continue", 1, { outcome: "signed_out" });
-    const signIn = new URL("/sign-in", url);
-    if (safeInternalPath(url.searchParams.get("return_to"))) {
-      signIn.searchParams.set("return_to", url.searchParams.get("return_to") ?? "");
-    }
-    return NextResponse.redirect(signIn);
+    return NextResponse.redirect(missingSessionSignInUrl(url.toString(), safeInternalPath(url.searchParams.get("return_to"))));
   }
   if (authenticator && isAuthenticator(authenticator)) {
     await getPrisma().session.updateMany({

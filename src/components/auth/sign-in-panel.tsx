@@ -88,6 +88,7 @@ export function SignInPanel({
   clientId,
   methods,
   social,
+  initialError = null,
 }: {
   configured: boolean;
   title: string;
@@ -97,6 +98,7 @@ export function SignInPanel({
   clientId: string | null;
   methods: Authenticator[];
   social: SocialChoice[];
+  initialError?: string | null;
 }) {
   const router = useRouter();
   const available = localMethods(methods);
@@ -111,7 +113,7 @@ export function SignInPanel({
   const [challenge, setChallenge] = useState(false);
   const [secondFactor, setSecondFactor] = useState<"otp" | "passkey" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [pending, setPending] = useState(false);
 
   if (!configured) {
@@ -131,6 +133,15 @@ export function SignInPanel({
       return;
     }
     router.push(continuePath(authenticator, returnTo));
+  }
+
+  function report(caught: unknown) {
+    setError(caught instanceof Error && caught.message ? caught.message : "Sign-in failed. Try again.");
+    setPending(false);
+  }
+
+  function settle(promise: Promise<{ error: AuthError }>, authenticator: Authenticator) {
+    void promise.then((result) => finish(result, authenticator)).catch(report);
   }
 
   function chooseMethod(next: string) {
@@ -190,7 +201,8 @@ export function SignInPanel({
           setError(errorText(result.error));
           setPending(false);
         }
-      });
+      })
+      .catch(report);
   }
 
   const signUpHref = clientId
@@ -275,7 +287,8 @@ export function SignInPanel({
                     password,
                     callbackURL: continuePath("email-password", returnTo),
                   })
-                  .then((result) => afterPassword(result));
+                  .then((result) => afterPassword(result))
+                  .catch(report);
               }}
             >
               <Field id="sign-in-email" label="Email address">
@@ -321,7 +334,8 @@ export function SignInPanel({
                     method: "POST",
                     body: { email, code: appCode.trim() },
                   })
-                  .then((result) => finish(result, "email-authenticator"));
+                  .then((result) => finish(result, "email-authenticator"))
+                  .catch(report);
               }}
             >
               <Field id="authenticator-email" label="Email address">
@@ -366,7 +380,8 @@ export function SignInPanel({
                     method: "POST",
                     body: { code: appCode.trim() },
                   })
-                  .then((result) => finish(result, "email-password"));
+                  .then((result) => finish(result, "email-password"))
+                  .catch(report);
               }}
             >
               <Field id="second-factor-code" label="Email code">
@@ -393,7 +408,7 @@ export function SignInPanel({
                 className={authSubmitClass}
                 onClick={() => {
                   begin();
-                  void authClient.signIn.passkey().then((result) => finish(result, "email-password"));
+                  settle(authClient.signIn.passkey(), "email-password");
                 }}
               >
                 Use your passkey
@@ -409,7 +424,7 @@ export function SignInPanel({
                 const verified = useBackup
                   ? authClient.twoFactor.verifyBackupCode({ code: appCode.trim() })
                   : authClient.twoFactor.verifyTotp({ code: appCode.trim() });
-                void verified.then((result) => finish(result, "email-password"));
+                settle(verified, "email-password");
               }}
             >
               <Field id="sign-in-app-code" label={useBackup ? "Backup code" : "Authenticator code"}>
@@ -448,7 +463,7 @@ export function SignInPanel({
                 className={authSubmitClass}
                 onClick={() => {
                   begin();
-                  void authClient.signIn.passkey().then((result) => finish(result, "passkey"));
+                  settle(authClient.signIn.passkey(), "passkey");
                 }}
               >
                 Continue
@@ -463,19 +478,22 @@ export function SignInPanel({
                 event.preventDefault();
                 begin();
                 if (!codeSent) {
-                  void authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" }).then((result) => {
-                    if (result.error) {
-                      setError(errorText(result.error));
+                  void authClient.emailOtp
+                    .sendVerificationOtp({ email, type: "sign-in" })
+                    .then((result) => {
+                      if (result.error) {
+                        setError(errorText(result.error));
+                        setPending(false);
+                        return;
+                      }
+                      setCode("");
+                      setCodeSent(true);
                       setPending(false);
-                      return;
-                    }
-                    setCode("");
-                    setCodeSent(true);
-                    setPending(false);
-                  });
+                    })
+                    .catch(report);
                   return;
                 }
-                void authClient.signIn.emailOtp({ email, otp: code.trim() }).then((result) => finish(result, "otp"));
+                settle(authClient.signIn.emailOtp({ email, otp: code.trim() }), "otp");
               }}
             >
               {codeSent ? (

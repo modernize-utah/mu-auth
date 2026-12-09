@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { ScrollPanel } from "@/components/layout/scroll-panel";
 import { queryKeys } from "@/lib/query-keys";
 
 type DirectoryResponse = {
@@ -29,7 +30,7 @@ export function DirectoryView() {
   });
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <ScrollPanel>
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Directory</h1>
         <p className="text-sm text-muted-foreground">
@@ -59,6 +60,6 @@ export function DirectoryView() {
           </li>
         ))}
       </ul>
-    </div>
+    </ScrollPanel>
   );
 }

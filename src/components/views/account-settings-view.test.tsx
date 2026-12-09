@@ -21,13 +21,13 @@ const account = {
   hasClientSecret: true,
 };
 
-function renderView() {
+function renderView(section: "application" | "credentials") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <AccountSettingsView accountId={account.id} />
+      <AccountSettingsView accountId={account.id} section={section} />
     </QueryClientProvider>,
   );
 }
@@ -45,7 +45,7 @@ describe("AccountSettingsView credentials", () => {
       json: async () => ({ account }),
     }) as unknown as typeof fetch;
 
-    renderView();
+    renderView("credentials");
 
     expect(await screen.findByLabelText("Client ID")).toHaveValue(account.clientId);
     expect(screen.queryByLabelText("Client secret")).not.toBeInTheDocument();
@@ -76,7 +76,7 @@ describe("AccountSettingsView credentials", () => {
     URL.createObjectURL = jest.fn(() => "blob:settings");
     URL.revokeObjectURL = jest.fn();
 
-    renderView();
+    renderView("credentials");
     await user.click(await screen.findByRole("button", { name: "Rotate client secret" }));
 
     const dialog = await screen.findByRole("dialog");
@@ -105,7 +105,7 @@ describe("AccountSettingsView credentials", () => {
       json: async () => ({ account }),
     }) as unknown as typeof fetch;
 
-    renderView();
+    renderView("application");
 
     expect(await screen.findByLabelText("Image URL")).toBeInTheDocument();
     expect(screen.queryByLabelText("Image file")).not.toBeInTheDocument();
@@ -123,7 +123,7 @@ describe("AccountSettingsView credentials", () => {
       json: async () => ({ account }),
     }) as unknown as typeof fetch;
 
-    renderView();
+    renderView("credentials");
 
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText("Client secret")).toHaveValue("mus_issued_once");

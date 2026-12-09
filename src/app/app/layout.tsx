@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { AppShell } from "@/components/layout/app-shell";
+import { AppLayout } from "@/components/layout/app-layout";
 import { SetupRequired } from "@/components/setup-required";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getAuth } from "@/lib/auth";
@@ -27,5 +27,5 @@ async function Gate({ children }: { children: React.ReactNode }) {
     redirect("/sign-in");
   }
 
-  return <AppShell>{children}</AppShell>;
+  return <AppLayout>{children}</AppLayout>;
 }

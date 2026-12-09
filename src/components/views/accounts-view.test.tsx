@@ -16,7 +16,7 @@ function renderView() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <AccountsView />
+      <AccountsView section="create" />
     </QueryClientProvider>,
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ScrollPanel } from "@/components/layout/scroll-panel";
 import { AUTHENTICATOR_LABELS, isAuthenticator } from "@/lib/providers";
 import { queryKeys } from "@/lib/query-keys";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ export function SessionsView() {
   });
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <ScrollPanel>
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Sessions</h1>
         <p className="text-sm text-muted-foreground">
@@ -80,6 +81,6 @@ export function SessionsView() {
           </li>
         ))}
       </ul>
-    </div>
+    </ScrollPanel>
   );
 }

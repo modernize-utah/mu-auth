@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { ListTabs, type ListTabItem } from "@/components/layout/list-tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAccounts, useCreateAccount } from "@/hooks/use-accounts";
 import { ACCOUNT_IMAGE_ACCEPT, ACCOUNT_IMAGE_ERROR, ACCOUNT_IMAGE_MAX_BYTES, isHttpsImageUrl } from "@/lib/account-image";
+import type { AccountsSection } from "@/lib/app-sections";
 import { rememberClientSecret } from "@/lib/client-secret";
 
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
@@ -20,7 +22,12 @@ function fileError(file: File): string | null {
   return null;
 }
 
-export function AccountsView() {
+const accountTabs: ListTabItem[] = [
+  { id: "accounts", label: "Your accounts", href: "/app", icon: "layout-grid" },
+  { id: "create", label: "Create an account", href: "/app/new", icon: "plus" },
+];
+
+export function AccountsView({ section }: { section: AccountsSection }) {
   const accounts = useAccounts();
   const create = useCreateAccount();
   const router = useRouter();
@@ -62,39 +69,42 @@ export function AccountsView() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Accounts</h1>
-        <p className="text-sm text-muted-foreground">
-          Each account is an application that signs people in through this portal. You see the applications created for this sign-in. Signing in to an application does not add it here.
-        </p>
-      </div>
-      {accounts.isPending ? <p>Loading accounts</p> : null}
-      {accounts.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {accounts.error.message}
-        </p>
+    <ListTabs
+      label="Accounts"
+      title="Accounts"
+      description="Each account is an application that signs people in through this portal. You see the applications created for this sign-in. Signing in to an application does not add it here."
+      tabs={accountTabs}
+      activeId={section}
+    >
+      {section === "accounts" ? (
+        <>
+          {accounts.isPending ? <p>Loading accounts</p> : null}
+          {accounts.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {accounts.error.message}
+            </p>
+          ) : null}
+          {accounts.data?.accounts.length === 0 ? <p>No accounts yet. Create one for an application.</p> : null}
+          <div className="grid gap-4">
+            {accounts.data?.accounts.map((account) => (
+              <Card key={account.id}>
+                <CardHeader>
+                  <CardTitle>{account.title}</CardTitle>
+                  <CardDescription>
+                    {account.description || "No description yet."} Role: {account.role}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button asChild>
+                    <Link href={`/app/accounts/${account.id}/application`}>Configure</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </>
       ) : null}
-      {accounts.data?.accounts.length === 0 ? (
-        <p>No accounts yet. Create one for an application.</p>
-      ) : null}
-      <div className="grid gap-4">
-        {accounts.data?.accounts.map((account) => (
-          <Card key={account.id}>
-            <CardHeader>
-              <CardTitle>{account.title}</CardTitle>
-              <CardDescription>
-                {account.description || "No description yet."} Role: {account.role}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button asChild>
-                <Link href={`/app/accounts/${account.id}`}>Configure</Link>
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {section === "create" ? (
       <Card>
         <CardHeader>
           <CardTitle>Create an account</CardTitle>
@@ -138,7 +148,7 @@ export function AccountsView() {
                     setImageFile(null);
                     setImageError(null);
                     replacePreview(null);
-                    router.push(`/app/accounts/${result.account.id}`);
+                    router.push(`/app/accounts/${result.account.id}/credentials`);
                   },
                 },
               );
@@ -248,6 +258,7 @@ export function AccountsView() {
           </form>
         </CardContent>
       </Card>
-    </div>
+      ) : null}
+    </ListTabs>
   );
 }

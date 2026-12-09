@@ -108,6 +108,40 @@ describe("sign-in panel", () => {
     expect(signInWithCode).toHaveBeenCalledWith({ email: "ada@example.com", otp: "123456" });
   });
 
+  it("shows an error when the email code sign-in fails", async () => {
+    const sendCode = authClient.emailOtp.sendVerificationOtp as jest.Mock;
+    const signInWithCode = authClient.signIn.emailOtp as jest.Mock;
+    sendCode.mockResolvedValue({ data: { success: true }, error: null });
+    signInWithCode.mockRejectedValue(new Error("Failed to fetch"));
+    renderPanel();
+
+    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    await userEvent.type(screen.getByLabelText("Email address"), "ada@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    await userEvent.type(await screen.findByLabelText("Code"), "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Failed to fetch");
+  });
+
+  it("shows when the browser did not keep the embedded session", () => {
+    render(
+      <SignInPanel
+        configured
+        title="Musical Lab"
+        description="Sign in to Musical Lab."
+        imageUrl={null}
+        returnTo="/oauth/authorize?client_id=muc_music"
+        clientId="muc_music"
+        methods={methods}
+        social={[]}
+        initialError="Sign-in could not be saved in this browser. Allow cookies for this site, then try again."
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Sign-in could not be saved in this browser.");
+  });
+
   it("signs in with an email and authenticator code", async () => {
     const fetchSignIn = authClient.$fetch as jest.Mock;
     fetchSignIn.mockResolvedValue({ data: { status: true }, error: null });

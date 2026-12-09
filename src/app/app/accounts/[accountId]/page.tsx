@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
-import { AccountSettingsView } from "@/components/views/account-settings-view";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Account" };
 export const instant = false;
 
-export default async function AccountPage({ params }: { params: Promise<{ accountId: string }> }) {
+export default async function AccountIndexPage({ params }: { params: Promise<{ accountId: string }> }) {
   const { accountId } = await params;
-  return <AccountSettingsView accountId={accountId} />;
+  redirect(`/app/accounts/${accountId}/application`);
 }

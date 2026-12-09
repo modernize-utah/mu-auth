@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { AppShell } from "@/components/layout/app-shell";
+import { AppLayout } from "@/components/layout/app-layout";
+import { ScrollPanel } from "@/components/layout/scroll-panel";
 import { PublicFooter } from "@/components/layout/legal-article";
 import { PublicFrameFallback, PublicHeader } from "@/components/layout/public-header";
 import { BrandMark } from "@/components/brand-mark";
@@ -22,9 +23,11 @@ async function HomeScreen() {
   const intro = <HomeIntro signedIn={session !== null} />;
   if (session) {
     return (
-      <AppShell>
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 py-10">{intro}</div>
-      </AppShell>
+      <AppLayout>
+        <ScrollPanel>
+          <div className="py-6">{intro}</div>
+        </ScrollPanel>
+      </AppLayout>
     );
   }
   return (

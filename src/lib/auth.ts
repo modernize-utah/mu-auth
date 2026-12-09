@@ -11,6 +11,7 @@ import { jwt } from "better-auth/plugins/jwt";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { username } from "better-auth/plugins/username";
 import { configuredSocialProviders, MICROSOFT_TENANT_ID, trustedOAuthProviderIds } from "@/lib/providers";
+import { authCookieAttributes } from "@/lib/embedded-session";
 import { passkeyRelyingParty } from "@/lib/passkey-signup";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { authFactors } from "@/server/auth/factor-plugin";
@@ -114,6 +115,9 @@ function buildAuth() {
       "https://mu-auth.vercel.app",
     ].filter((origin): origin is string => Boolean(origin)),
     secret: authSecret(),
+    advanced: {
+      defaultCookieAttributes: authCookieAttributes(baseURL),
+    },
     database: prismaAdapter(lazyPrisma(), { provider: "postgresql" }),
     rateLimit: {
       enabled: true,

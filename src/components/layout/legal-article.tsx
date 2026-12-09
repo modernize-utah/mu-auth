@@ -20,7 +20,7 @@ export function PolicyLinks() {
 
 export function PublicFooter() {
   return (
-    <footer className="mt-auto border-t border-border">
+    <footer className="mt-auto shrink-0 border-t border-border">
       <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6">
         <PolicyLinks />
       </div>

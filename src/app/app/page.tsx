@@ -5,5 +5,5 @@ export const metadata: Metadata = { title: "Accounts" };
 export const instant = false;
 
 export default function OverviewPage() {
-  return <AccountsView />;
+  return <AccountsView section="accounts" />;
 }

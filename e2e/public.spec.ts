@@ -51,17 +51,17 @@ test("deletion callback requires a signed request or a session", async ({ reques
 test("documentation explains how to use the portal", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Documentation" }).first().click();
-  await expect(page).toHaveURL(/\/documentation$/);
+  await expect(page).toHaveURL(/\/documentation\/sign-in$/);
   await expect(page.getByRole("heading", { level: 1, name: "Use Modernize Utah sign-in" })).toBeVisible();
   await expect(page.locator('a[href="/documentation"][aria-current="page"]').first()).toBeAttached();
 
-  await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Embed sign-in" }).click();
-  await expect(page).toHaveURL(/\/documentation#embed$/);
+  await page.getByRole("navigation", { name: "Documentation" }).getByRole("link", { name: "Embed sign-in" }).click();
+  await expect(page).toHaveURL(/\/documentation\/embed$/);
   await expect(page.getByRole("heading", { level: 2, name: "Embed sign-in" })).toBeVisible();
   await expect(page.getByLabel("Callback page inside the iframe")).toContainText("authorization_response");
 
-  await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Exchange the code" }).click();
-  await expect(page).toHaveURL(/\/documentation#exchange$/);
+  await page.getByRole("navigation", { name: "Documentation" }).getByRole("link", { name: "Exchange the code" }).click();
+  await expect(page).toHaveURL(/\/documentation\/exchange$/);
   await expect(page.getByRole("heading", { level: 2, name: "Exchange the code" })).toBeVisible();
   await expect(page.getByText("grant_type=authorization_code")).toBeVisible();
 

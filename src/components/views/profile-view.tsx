@@ -6,8 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListTabs, type ListTabItem } from "@/components/layout/list-tabs";
 import { ProfileCredentials } from "@/components/views/profile-credentials";
 import { ProfileFactors } from "@/components/views/profile-factors";
+import type { ProfileSection } from "@/lib/app-sections";
 import type { AuthFactorSettings, FactorCapabilities } from "@/lib/auth-factors";
 import { authClient } from "@/lib/auth-client";
 import { hasIdentityName, hasIdentityUsername } from "@/lib/identity";
@@ -31,7 +33,14 @@ type ProfileResponse = {
   error?: string;
 };
 
-export function ProfileView() {
+const profileTabs: ListTabItem[] = [
+  { id: "identity", label: "Profile", href: "/app/profile/identity", icon: "user-round" },
+  { id: "providers", label: "Connected providers", href: "/app/profile/providers", icon: "link-2" },
+  { id: "methods", label: "Sign-in methods", href: "/app/profile/methods", icon: "shield-check" },
+  { id: "passkeys", label: "Passkeys", href: "/app/profile/passkeys", icon: "fingerprint" },
+];
+
+export function ProfileView({ section = "identity" }: { section?: ProfileSection }) {
   const queryClient = useQueryClient();
   const profile = useQuery({
     queryKey: queryKeys.profile,
@@ -64,21 +73,20 @@ export function ProfileView() {
   }, [user]);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Your identity</h1>
-        <p className="text-sm text-muted-foreground">
-          Update the name and username on this sign-in. Email and provider connections stay with the account.
-        </p>
-      </div>
+    <ListTabs
+      label="Profile"
+      title="Your identity"
+      description="Update the name and username on this sign-in. Email and provider connections stay with the account."
+      tabs={profileTabs}
+      activeId={section}
+    >
       {profile.isPending ? <p>Loading profile</p> : null}
       {profile.isError ? (
         <p role="alert" className="text-sm text-destructive">
           {profile.error.message}
         </p>
       ) : null}
-      {user ? (
-        <>
+      {user && section === "identity" ? (
           <Card>
             <CardHeader>
               <CardTitle>Profile</CardTitle>
@@ -185,6 +193,8 @@ export function ProfileView() {
               </form>
             </CardContent>
           </Card>
+      ) : null}
+      {user && section === "providers" ? (
           <Card>
             <CardHeader>
               <CardTitle>Connected providers</CardTitle>
@@ -199,6 +209,8 @@ export function ProfileView() {
               </ul>
             </CardContent>
           </Card>
+      ) : null}
+      {user && section === "methods" ? (
           <ProfileFactors
             key={JSON.stringify(profile.data?.factors ?? null)}
             settings={profile.data?.factors ?? undefined}
@@ -207,14 +219,15 @@ export function ProfileView() {
               await queryClient.invalidateQueries({ queryKey: queryKeys.profile });
             }}
           />
+      ) : null}
+      {user && section === "passkeys" ? (
           <ProfileCredentials
             passkeys={profile.data?.passkeys ?? []}
             onChanged={async () => {
               await queryClient.invalidateQueries({ queryKey: queryKeys.profile });
             }}
           />
-        </>
       ) : null}
-    </div>
+    </ListTabs>
   );
 }

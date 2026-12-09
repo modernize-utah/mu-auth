@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ClientCredentialsDialog } from "@/components/client-credentials-dialog";
 import { CopyField } from "@/components/copy-field";
+import { ListTabs, type ListTabItem } from "@/components/layout/list-tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ import {
   privateBlobPathname,
   publicBlobPathname,
 } from "@/lib/account-image";
+import type { AccountSection } from "@/lib/app-sections";
 
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
@@ -40,7 +42,7 @@ function storedBlob(imageUrl: string, accountId: string) {
   return Boolean(publicBlobPathname(imageUrl, accountId) || privateBlobPathname(imageUrl, accountId));
 }
 
-export function AccountSettingsView({ accountId }: { accountId: string }) {
+export function AccountSettingsView({ accountId, section }: { accountId: string; section: AccountSection }) {
   const account = useAccount(accountId);
   const save = useUpdateAccount(accountId);
   const rotate = useUpdateAccount(accountId);
@@ -109,19 +111,10 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
     setAllowlist(current.allowlist.join("\n"));
   }, [accountId, current]);
 
-  if (account.isPending) {
-    return <p>Loading account</p>;
-  }
-  if (account.isError) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {account.error.message}
-      </p>
-    );
-  }
-  if (!current) {
-    return <p>Account not found.</p>;
-  }
+  const tabs: ListTabItem[] = [
+    { id: "application", label: "Application", href: `/app/accounts/${accountId}/application`, icon: "app-window" },
+    { id: "credentials", label: "Credentials", href: `/app/accounts/${accountId}/credentials`, icon: "key-round" },
+  ];
 
   function hideSecret() {
     forgetClientSecret(accountId);
@@ -155,13 +148,21 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{current.title}</h1>
-        <p className="text-sm text-muted-foreground">
-          People see this title, description, and image when they sign in.
+    <ListTabs
+      label="Account"
+      title={current?.title ?? "Account"}
+      description="People see this title, description, and image when they sign in."
+      tabs={tabs}
+      activeId={section}
+    >
+      {account.isPending ? <p>Loading account</p> : null}
+      {account.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {account.error.message}
         </p>
-      </div>
+      ) : null}
+      {!account.isPending && !account.isError && !current ? <p>Account not found.</p> : null}
+      {current && section === "credentials" ? (
       <Card>
         <CardHeader>
           <CardTitle>Credentials</CardTitle>
@@ -205,6 +206,8 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
           ) : null}
         </CardContent>
       </Card>
+      ) : null}
+      {current && section === "application" ? (
       <Card>
         <CardHeader>
           <CardTitle>Application</CardTitle>
@@ -360,6 +363,7 @@ export function AccountSettingsView({ accountId }: { accountId: string }) {
           </form>
         </CardContent>
       </Card>
-    </div>
+      ) : null}
+    </ListTabs>
   );
 }
