@@ -49,6 +49,8 @@ Rules:
 - A public client omits the client secret and relies on PKCE. A confidential client must present the secret.
 - Scopes are `openid`, `profile`, and `email`.
 
+An application can load the authorize URL in an iframe. The registered callback, on the same origin as the embedding page, posts the code and state to the parent. The application server exchanges that code for the JWTs. Steps and samples are in the Embed sign-in section of `/documentation`.
+
 ## Sessions
 
 The browser cookie is the portal login. `PortalSession` is the application session. It records the user, the authenticator, and the account. Signing in to a second account creates another portal session and leaves the first one in place.

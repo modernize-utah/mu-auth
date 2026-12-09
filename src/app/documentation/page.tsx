@@ -9,13 +9,14 @@ import { readPublicSession } from "@/server/auth/public-session";
 export const metadata: Metadata = {
   title: "Documentation",
   description:
-    "How to sign in with Modernize Utah, register an application, and complete the OAuth 2.1 authorization-code flow.",
+    "How to sign in with Modernize Utah, register an application, complete the OAuth 2.1 authorization-code flow, and embed sign-in in an iframe.",
 };
 
 const sections = [
   { id: "sign-in", title: "Sign in" },
   { id: "register", title: "Register an application" },
   { id: "authorize", title: "Send someone to sign in" },
+  { id: "embed", title: "Embed sign-in" },
   { id: "exchange", title: "Exchange the code" },
   { id: "profile", title: "Read the profile" },
   { id: "refresh", title: "Refresh and revoke" },
@@ -63,7 +64,7 @@ function DocumentationContent() {
           <p className="text-base leading-7 text-muted-foreground">
             A person has one identity at this portal. Each application is an account with its own client, approved
             callbacks, and sessions. Applications sign people in with the OAuth 2.1 authorization-code flow and PKCE
-            S256.
+            S256. A full-page redirect and an iframe use the same endpoints.
           </p>
         </header>
         <div className="grid items-start gap-10 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12">
@@ -240,6 +241,147 @@ window.location.assign(url);`}</CodeBlock>
                 <code>error=access_denied</code>, <code>error_description</code>, and the original <code>state</code>.
                 An unknown client or a callback that is not registered stays on the portal, so the application can trust
                 a redirect only when <code>redirect_uri</code> was saved in advance.
+              </p>
+            </Section>
+
+            <Section id="embed" title="Embed sign-in">
+              <p>
+                An application can show this portal inside an iframe. Register a callback on the same origin as the
+                page that contains the iframe, and approve that host. The iframe loads <code>GET /oauth/authorize</code>{" "}
+                with the same parameters as a full-page sign-in. <code>base64url</code> is the encoding described above.
+              </p>
+              <p>
+                After the person chooses <strong>Continue</strong>, the portal redirects the iframe to that callback.
+                A granted sign-in arrives as <code>code</code> and <code>state</code>. A refused email arrives as{" "}
+                <code>error</code>, <code>error_description</code>, and <code>state</code>. The callback page posts
+                that result to the parent window. The target origin is the parent page&apos;s origin.
+              </p>
+              <CodeBlock label="Page that embeds the portal">{`<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sign in</title>
+  </head>
+  <body>
+    <iframe title="Sign in with Modernize Utah" style="width: 100%; height: 640px; border: 0"></iframe>
+    <script type="module">
+      const issuer = "https://mu-auth.org";
+      const clientId = "muc_client";
+      const redirectUri = location.origin + "/callback";
+      const frame = document.querySelector("iframe");
+
+      function base64url(bytes) {
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+      }
+
+      const verifierBytes = crypto.getRandomValues(new Uint8Array(32));
+      const verifier = base64url(verifierBytes);
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+      const challenge = base64url(new Uint8Array(digest));
+      const state = base64url(crypto.getRandomValues(new Uint8Array(32)));
+
+      const authorize = new URL("/oauth/authorize", issuer);
+      authorize.searchParams.set("response_type", "code");
+      authorize.searchParams.set("client_id", clientId);
+      authorize.searchParams.set("redirect_uri", redirectUri);
+      authorize.searchParams.set("code_challenge", challenge);
+      authorize.searchParams.set("code_challenge_method", "S256");
+      authorize.searchParams.set("state", state);
+      authorize.searchParams.set("scope", "openid profile email");
+      frame.src = authorize;
+
+      window.addEventListener("message", (event) => {
+        if (event.origin !== location.origin || event.source !== frame.contentWindow) {
+          return;
+        }
+        const message = event.data;
+        if (!message || message.type !== "authorization_response" || message.state !== state) {
+          return;
+        }
+        if (message.error) {
+          frame.replaceWith(message.error_description || message.error);
+          return;
+        }
+        fetch("/api/oauth/finish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: message.code, verifier }),
+        });
+      });
+    </script>
+  </body>
+</html>`}</CodeBlock>
+              <p>
+                The parent keeps the verifier and <code>state</code>. It accepts a message only when the origin is its
+                own, the source is that iframe, the type is <code>authorization_response</code>, and{" "}
+                <code>state</code> matches. It then sends the code and verifier to its own server.
+              </p>
+              <CodeBlock label="Callback page inside the iframe">{`<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Signing in</title>
+  </head>
+  <body>
+    <p>Signing in.</p>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const message = {
+        type: "authorization_response",
+        state: params.get("state"),
+      };
+      const error = params.get("error");
+      if (error) {
+        message.error = error;
+        message.error_description = params.get("error_description");
+      } else {
+        message.code = params.get("code");
+      }
+      window.parent.postMessage(message, location.origin);
+    </script>
+  </body>
+</html>`}</CodeBlock>
+              <p>
+                The application server exchanges the code within 60 seconds and reads the profile. A confidential
+                client adds <code>client_secret</code> on the server. A public client omits it. Return the access token
+                and ID token to the parent page. Keep the refresh token on the server and refresh it before{" "}
+                <code>expires_in</code> elapses.
+              </p>
+              <CodeBlock label="Exchange the code and return the JWTs">{`const tokenResponse = await fetch(new URL("/oauth/token", issuer), {
+  method: "POST",
+  headers: { "Content-Type": "application/x-www-form-urlencoded" },
+  body: new URLSearchParams({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: redirectUri,
+    client_id: clientId,
+    code_verifier: verifier,
+  }),
+});
+const tokens = await tokenResponse.json();
+
+const profileResponse = await fetch(new URL("/oauth/userinfo", issuer), {
+  headers: { Authorization: "Bearer " + tokens.access_token },
+});
+const profile = await profileResponse.json();
+
+return Response.json({
+  access_token: tokens.access_token,
+  id_token: tokens.id_token,
+  expires_in: tokens.expires_in,
+  token_type: tokens.token_type,
+  profile,
+});`}</CodeBlock>
+              <p>
+                The access token and ID token are the JWTs from the token response. This portal signs them with a
+                shared secret. The parent page calls userinfo with the access token to read the person.
+              </p>
+              <p>
+                The person signs in inside the iframe. A browser can withhold this portal&apos;s cookie from a
+                cross-site frame, so a later visit can show the sign-in form again. Give the iframe a title and enough
+                height for that form.
               </p>
             </Section>
 
