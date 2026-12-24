@@ -53,7 +53,7 @@ describe("sign-up panel", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
 
-    expect(screen.getByLabelText("Code")).toBeVisible();
+    expect(screen.queryByLabelText("Code")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
     expect(screen.getByText(/We'll email you a code/)).toBeVisible();
 
@@ -63,6 +63,8 @@ describe("sign-up panel", () => {
 
     expect(authClient.emailOtp.sendVerificationOtp).toHaveBeenCalledWith({ email: "ada@example.com", type: "sign-in" });
     expect(await screen.findByRole("status")).toHaveTextContent("Enter the code from your email.");
+    expect(screen.getByRole("heading", { name: "Enter your code" })).toBeVisible();
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Code"), "123456");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));

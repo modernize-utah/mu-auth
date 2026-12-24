@@ -1,3 +1,4 @@
+import "server-only";
 export type AuthEmail = {
   to: string;
   subject: string;

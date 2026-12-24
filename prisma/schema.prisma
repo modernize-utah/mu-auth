@@ -106,14 +106,19 @@ model User {
   factorPasskey Boolean @default(true)
   factorEmailAuthenticator Boolean @default(false)
   secondFactor String?
+  parentUserId    String?
+  allowOauth      Boolean   @default(true)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   sessions        Session[]
   accounts        Account[]
   passkeys        Passkey[]
   twoFactors      TwoFactor[]
+  parent          User?     @relation("ChildAccounts", fields: [parentUserId], references: [id], onDelete: Cascade)
+  children        User[]    @relation("ChildAccounts")
 
   @@unique([email])
+  @@index([parentUserId])
   @@map("user")
 }
 

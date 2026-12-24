@@ -1,5 +1,5 @@
 import { toNextJsHandler } from "better-auth/next-js";
-import { getAuth } from "@/lib/auth";
+import { getAuth } from "@/server/auth/auth";
 
 function unavailable() {
   return Response.json({ error: "database is not configured" }, { status: 503 });

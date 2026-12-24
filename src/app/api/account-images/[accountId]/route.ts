@@ -1,11 +1,9 @@
 import { get } from "@vercel/blob";
 import { metric } from "@vercel/functions";
-import { privateBlobPathname } from "@/lib/account-image";
+import { isAccountImageType, privateBlobPathname } from "@/lib/account-image";
 import { readPublicAccountImage } from "@/server/accounts/account-repository";
 import { hasDatabase } from "@/server/db/client";
 import { TenantScopeError } from "@/server/tenancy/errors";
-
-const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
 function recordRead(outcome: "success" | "missing" | "error", startedAt: number) {
   metric("account.image_read", 1, { outcome });
@@ -27,7 +25,7 @@ export async function GET(_request: Request, context: { params: Promise<{ accoun
       return new Response(null, { status: 404 });
     }
     const result = await get(pathname, { access: "private" });
-    if (result?.statusCode !== 200 || !result.stream || !IMAGE_TYPES.has(result.blob.contentType)) {
+    if (result?.statusCode !== 200 || !result.stream || !isAccountImageType(result.blob.contentType)) {
       recordRead("missing", startedAt);
       return new Response(null, { status: 404 });
     }

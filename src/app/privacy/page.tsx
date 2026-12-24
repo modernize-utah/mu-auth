@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalArticle, PublicFooter } from "@/components/layout/legal-article";
 import { PublicHeader } from "@/components/layout/public-header";
+import { PublicMain } from "@/components/layout/page";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -12,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <>
       <PublicHeader />
-      <main id="main" className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-12 md:px-6 md:py-16">
+      <PublicMain>
         <LegalArticle
           kicker="Privacy"
           title="Privacy policy"
@@ -60,7 +61,7 @@ export default function PrivacyPage() {
             </p>
           </section>
         </LegalArticle>
-      </main>
+      </PublicMain>
       <PublicFooter />
     </>
   );

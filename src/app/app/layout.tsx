@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { AppLayout } from "@/components/layout/app-layout";
 import { SetupRequired } from "@/components/setup-required";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getAuth } from "@/lib/auth";
+import { getAuth } from "@/server/auth/auth";
 
 export const instant = false;
 

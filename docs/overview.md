@@ -46,7 +46,7 @@ The browser does not call `/api/v1`. External clients do not use the session coo
 - [authentication.md](authentication.md) — sign-in methods and machine credentials
 - [api-and-mcp.md](api-and-mcp.md) — Hono and MCP
 - [frontend.md](frontend.md) — rendering, data, and layout
-- [theming.md](theming.md) — light, dark, and tenant brand
+- [theming.md](theming.md) — light, dark, and account images
 - [accessibility.md](accessibility.md) — the accessibility bar
 - [testing.md](testing.md) — Jest and Playwright
 - [deployment.md](deployment.md) — Vercel

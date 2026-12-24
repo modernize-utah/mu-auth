@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { getAuth } from "@/lib/auth";
+import { getAuth } from "@/server/auth/auth";
 import { hasDatabase } from "@/server/db/client";
 import { requestDataDeletion } from "@/server/privacy/data-deletion";
 import { createDeletionStore } from "@/server/privacy/deletion-store";

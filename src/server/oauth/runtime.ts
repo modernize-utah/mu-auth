@@ -1,3 +1,4 @@
+import "server-only";
 import { createOauthService } from "@/server/oauth/oauth-service";
 import { createOauthRepository } from "@/server/oauth/oauth-repository";
 import { hasDatabase } from "@/server/db/client";

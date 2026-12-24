@@ -1,3 +1,5 @@
+import { AUTHENTICATOR_LABELS } from "@/lib/auth-providers";
+
 export const SINGLE_FACTORS = ["email-password", "provider", "otp", "passkey", "email-authenticator"] as const;
 
 export type SingleFactor = (typeof SINGLE_FACTORS)[number];
@@ -29,6 +31,80 @@ export type FactorFlags = {
 export const DEFAULT_AUTH_FACTORS: AuthFactorSettings = {
   singleFactors: ["email-password", "provider", "otp", "passkey"],
   secondFactor: null,
+};
+
+export type SignInMethod = Exclude<SingleFactor, "provider">;
+
+export type SignUpMethod = "password" | "code" | "device" | "key" | "authenticator";
+
+type StepCopy = { title: string; detail: string; step: string };
+
+export const SINGLE_FACTOR_COPY: Record<SingleFactor, { label: string; detail: string }> = {
+  "email-password": { label: AUTHENTICATOR_LABELS["email-password"], detail: "Sign in with the password for this account." },
+  provider: { label: "A connected provider", detail: "Google, Apple, GitHub, and the other providers linked here." },
+  otp: { label: AUTHENTICATOR_LABELS.otp, detail: "We email a code. No password." },
+  passkey: { label: AUTHENTICATOR_LABELS.passkey, detail: "This device or a security key." },
+  "email-authenticator": {
+    label: AUTHENTICATOR_LABELS["email-authenticator"],
+    detail: "Your email and a code from an authenticator app. No password.",
+  },
+};
+
+export const SECOND_FACTOR_COPY: Record<SecondFactor, string> = {
+  authenticator: "Authenticator app",
+  otp: AUTHENTICATOR_LABELS.otp,
+  passkey: AUTHENTICATOR_LABELS.passkey,
+};
+
+export const SIGN_IN_METHOD_COPY: Record<SignInMethod, StepCopy> = {
+  "email-password": {
+    title: "Use email and password",
+    detail: "Type the email and password for this account.",
+    step: "Enter the email and password for your account.",
+  },
+  otp: {
+    title: "Email me a code",
+    detail: "We'll email you a code.",
+    step: "Enter your email. We'll email you a code.",
+  },
+  passkey: {
+    title: "Use a passkey",
+    detail: "This device or a security key you already set up.",
+    step: "Your browser will ask for a passkey on this device or a security key.",
+  },
+  "email-authenticator": {
+    title: "Use an authenticator app",
+    detail: "Email and a code from an app.",
+    step: "Enter your email and the 6-digit code from your authenticator app.",
+  },
+};
+
+export const SIGN_UP_METHOD_COPY: Record<SignUpMethod, StepCopy> = {
+  password: {
+    title: "Use email and password",
+    detail: "Create a password you can type next time.",
+    step: "Enter your name, email, and a password. A password must be 12 to 128 characters.",
+  },
+  code: {
+    title: "Email me a code",
+    detail: "We'll email you a code. No password.",
+    step: "Enter your name and email. We'll email you a code.",
+  },
+  device: {
+    title: "Use this device",
+    detail: "Face ID, Touch ID, Windows Hello, or this device's PIN.",
+    step: "Enter your name and email. This device will ask for a biometric check or PIN.",
+  },
+  key: {
+    title: "Use a security key",
+    detail: "A hardware key you plug in or tap.",
+    step: "Enter your name and email. Have your security key ready.",
+  },
+  authenticator: {
+    title: "Use an authenticator app",
+    detail: "Create a password and scan a QR code. Either one can sign you in.",
+    step: "Enter your name, email, and a password. The next screen adds an authenticator app you can use with your email.",
+  },
 };
 
 const SINGLE_FACTOR_SET = new Set<string>(SINGLE_FACTORS);
@@ -63,6 +139,14 @@ export function normalizeFactors(settings: AuthFactorSettings, capabilities: Fac
     secondFactor = null;
   }
   return { singleFactors: available, secondFactor };
+}
+
+export function factorsNeedSync(stored: AuthFactorSettings, normalized: AuthFactorSettings, twoFactorEnabled: boolean): boolean {
+  return (
+    stored.secondFactor !== normalized.secondFactor ||
+    stored.singleFactors.join() !== normalized.singleFactors.join() ||
+    (twoFactorEnabled && normalized.secondFactor !== "authenticator")
+  );
 }
 
 export function settingsFromFlags(flags: FactorFlags): AuthFactorSettings {

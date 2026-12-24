@@ -1,9 +1,9 @@
-import { ACCOUNT_IMAGE_ERROR, ACCOUNT_IMAGE_MAX_BYTES } from "@/lib/account-image";
+import { ACCOUNT_IMAGE_ERROR, ACCOUNT_IMAGE_MAX_BYTES, type AccountImageType } from "@/lib/account-image";
 import { ValidationError } from "@/server/tenancy/errors";
 
 export type AccountImageKind = {
   extension: "png" | "jpg" | "webp" | "gif";
-  contentType: "image/png" | "image/jpeg" | "image/webp" | "image/gif";
+  contentType: AccountImageType;
 };
 
 function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {

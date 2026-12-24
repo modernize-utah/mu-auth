@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/layout/page";
 
 const links = [
   { href: "/privacy", label: "Privacy policy" },
@@ -41,14 +42,8 @@ export function LegalArticle({
 }) {
   return (
     <>
-      <header className="flex max-w-2xl flex-col gap-4">
-        <p className="text-sm font-medium text-muted-foreground">{kicker}</p>
-        <h1 className="text-4xl font-semibold tracking-tight text-balance">{title}</h1>
-        <p className="text-base leading-7 text-muted-foreground">{lede}</p>
-      </header>
-      <div className="flex max-w-2xl flex-col gap-8 text-sm leading-6 [&_a]:underline [&_a]:underline-offset-4 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-5">
-        {children}
-      </div>
+      <PageHeader size="hero" kicker={kicker} title={title} description={lede} />
+      <div className="legal-prose">{children}</div>
     </>
   );
 }

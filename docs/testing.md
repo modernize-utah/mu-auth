@@ -18,10 +18,8 @@ Current coverage to copy:
 | `authenticate.test.ts` | API keys and JWTs map to the tenant stored for that credential |
 | `notes-service.test.ts` | A leaked row from another tenant is rejected |
 | `create-api.test.ts` | Tenant A cannot read tenant B through Hono |
-| `brand.test.ts` | Unsafe CSS and low-contrast pairs are rejected |
 | `blob-path.test.ts` | Object keys stay under the tenant prefix |
 | `rls.test.ts` | The migration forces row-level security on every tenant table |
-| `notes-view.test.tsx` | The empty state and the title field render |
 
 Database tests are not part of `npm test`. The repository functions need a real Postgres with the migration applied. Use `npm run db:migrate` against a Neon branch before exercising them by hand or in a future integration job.
 

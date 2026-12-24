@@ -1,3 +1,4 @@
+import "server-only";
 import { getPrisma } from "@/server/db/client";
 import { withScope } from "@/server/db/scoped";
 import type { DeletionPlan, DeletionStore, UserDeletionTarget } from "@/server/privacy/data-deletion";

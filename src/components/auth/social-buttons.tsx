@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { ProviderIcon } from "@/components/auth/provider-icon";
-import type { Authenticator } from "@/lib/providers";
+import type { Authenticator } from "@/lib/auth-providers";
 
 export type SocialChoice = {
   authenticator: Authenticator;

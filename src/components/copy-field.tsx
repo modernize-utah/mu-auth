@@ -32,7 +32,7 @@ async function writeClipboard(value: string) {
   }
 }
 
-export function CopyButton({ value, label }: { value: string; label: string }) {
+export function CopyButton({ value, label, onCopied }: { value: string; label: string; onCopied?: () => void }) {
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<number | null>(null);
 
@@ -56,6 +56,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
     try {
       await writeClipboard(value);
       flash("copied");
+      onCopied?.();
     } catch {
       flash("failed");
     }
@@ -69,28 +70,43 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
   }[status];
 
   return (
-    <Button
-      type="button"
-      variant="outline"
-      className="shrink-0"
-      aria-label={accessible}
-      onClick={() => {
-        void onCopy();
-      }}
-    >
-      {status === "copied" ? <CheckIcon /> : <CopyIcon />}
-      {text}
-    </Button>
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        className="shrink-0"
+        aria-label={accessible}
+        onClick={() => {
+          void onCopy();
+        }}
+      >
+        {status === "copied" ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+        {text}
+      </Button>
+      <span role="status" className="sr-only">
+        {status === "idle" ? "" : accessible}
+      </span>
+    </>
   );
 }
 
-export function CopyField({ id, label, value }: { id: string; label: string; value: string }) {
+export function CopyField({
+  id,
+  label,
+  value,
+  onCopied,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onCopied?: () => void;
+}) {
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <div className="flex items-center gap-2">
         <Input id={id} readOnly value={value} autoComplete="off" spellCheck={false} className="font-mono" />
-        <CopyButton value={value} label={label} />
+        <CopyButton value={value} label={label} onCopied={onCopied} />
       </div>
     </div>
   );

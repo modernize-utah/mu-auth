@@ -1,4 +1,4 @@
-import { isAuthenticator } from "@/lib/providers";
+import "server-only";
 import type { OauthAccount, OauthRepository, PortalSessionRecord, StoredCode, StoredRefresh } from "@/server/oauth/oauth-service";
 import { createId, withScope } from "@/server/db/scoped";
 import { getPrisma } from "@/server/db/client";
@@ -224,77 +224,6 @@ export function createOauthRepository(): OauthRepository {
       return { id: user.id, email: user.email, name: user.name };
     },
   };
-}
-
-export async function readAccountTitle(accountId: string): Promise<string | null> {
-  return withScope({ type: "tenant", tenantId: accountId }, async (db) => {
-    const tenant = await db.tenant.findFirst();
-    return tenant?.name ?? null;
-  });
-}
-
-export async function listPortalSessions(userId: string) {
-  return withScope({ type: "user", userId }, async (db) => {
-    const sessions = await db.portalSession.findMany({ where: { userId } });
-    return sessions.map((session) => ({
-      id: session.id,
-      accountId: session.tenantId,
-      userId: session.userId ?? userId,
-      authenticator: session.authenticator ?? "",
-      createdAt: session.createdAt.toISOString(),
-      expiresAt: (session.expiresAt ?? session.createdAt).toISOString(),
-      revokedAt: session.revokedAt ? session.revokedAt.toISOString() : null,
-    }));
-  });
-}
-
-export async function revokePortalSession(userId: string, sessionId: string) {
-  await withScope({ type: "user", userId }, async (db) => {
-    await db.portalSession.updateMany({
-      where: { id: sessionId, userId },
-      data: { revokedAt: new Date() },
-    });
-  });
-}
-
-export async function listAccountMembers(accountId: string) {
-  const memberships = await withScope({ type: "tenant", tenantId: accountId }, async (db) => {
-    return db.membership.findMany();
-  });
-  const userIds = memberships.flatMap((row) => (row.userId ? [row.userId] : []));
-  const [users, connections] = await Promise.all([
-    getPrisma().user.findMany({
-      where: { id: { in: userIds } },
-      select: { id: true, name: true, email: true, username: true, image: true },
-    }),
-    getPrisma().account.findMany({
-      where: { userId: { in: userIds } },
-      select: { userId: true, providerId: true },
-    }),
-  ]);
-  return memberships.flatMap((membership) => {
-    const person = users.find((user) => user.id === membership.userId);
-    if (!person || !membership.userId) {
-      return [];
-    }
-    return [
-      {
-        userId: person.id,
-        name: person.name,
-        email: person.email,
-        username: person.username,
-        image: person.image,
-        role: membership.role ?? "member",
-        connections: connections
-          .filter((connection) => connection.userId === person.id)
-          .map((connection) => connection.providerId),
-      },
-    ];
-  });
-}
-
-export function assertAuthenticator(value: string) {
-  return isAuthenticator(value);
 }
 
 export async function findPublicClient(clientId: string) {

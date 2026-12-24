@@ -5,6 +5,7 @@ import { LegalArticle, PublicFooter } from "@/components/layout/legal-article";
 import { PublicFrameFallback, PublicHeader } from "@/components/layout/public-header";
 import { Button } from "@/components/ui/button";
 import { readPublicSession } from "@/server/auth/public-session";
+import { PublicMain } from "@/components/layout/page";
 
 export const metadata: Metadata = {
   title: "Data deletion",
@@ -40,7 +41,7 @@ async function DataDeletionScreen({
   return (
     <>
       <PublicHeader />
-      <main id="main" className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-12 md:px-6 md:py-16">
+      <PublicMain>
         <LegalArticle
           kicker="Privacy"
           title="Delete your information"
@@ -100,7 +101,7 @@ async function DataDeletionScreen({
             )}
           </section>
         </LegalArticle>
-      </main>
+      </PublicMain>
       <PublicFooter />
     </>
   );

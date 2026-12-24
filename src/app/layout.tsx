@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "@/components/providers";
+import { APP_NAME } from "@/lib/brand";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,10 +16,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Modernize Utah",
-    template: "%s · Modernize Utah",
+    default: APP_NAME,
+    template: `%s · ${APP_NAME}`,
   },
-  description: "Shared sign-in for Modernize Utah applications.",
+  description: `Shared sign-in for ${APP_NAME} applications.`,
 };
 
 export const viewport: Viewport = {

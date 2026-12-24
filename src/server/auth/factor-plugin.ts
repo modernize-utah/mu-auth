@@ -8,13 +8,19 @@ import { symmetricDecrypt } from "better-auth/crypto";
 import * as z from "zod";
 import { disabledFactorMessage, passkeySignInAllowed, passwordSecondStep, settingsFromFlags } from "@/lib/auth-factors";
 import { sendAuthEmail } from "@/server/auth/mailer";
-import { findFactorFlagsByEmail, readFactorSettings } from "@/server/auth/factor-store";
+import { findFactorFlagsByEmail, readFactorSettings, reconcileFactorSettings } from "@/server/auth/factor-store";
 import { getPrisma } from "@/server/db/client";
 
 const SECOND_FACTOR_COOKIE = "second_factor";
 const CHALLENGE_SECONDS = 5 * 60;
 const MAX_ATTEMPTS = 5;
 const REJECTED = "That email or code was not accepted.";
+const CAPABILITY_PATHS = new Set([
+  "/passkey/delete-passkey",
+  "/two-factor/disable",
+  "/two-factor/verify-totp",
+  "/unlink-account",
+]);
 
 type PendingSecondFactor = {
   userId: string;
@@ -64,6 +70,7 @@ type FactorHookContext = {
   context: {
     secret: string;
     secretConfig: Parameters<typeof symmetricDecrypt>[0]["key"];
+    session?: { user: { id: string } } | null;
     newSession: { user: { id: string; email: string }; session: { token: string } } | null;
     setNewSession?: (session: null) => void;
     createAuthCookie: (name: string, override?: { maxAge?: number }) => { name: string; attributes: Parameters<FactorHookContext["setSignedCookie"]>[3] };
@@ -282,6 +289,23 @@ export function authFactors() {
             if (message) {
               await dropNewSession(hookCtx);
               throw APIError.from("FORBIDDEN", { message, code: "FACTOR_DISABLED" });
+            }
+          }),
+        },
+        {
+          matcher(ctx: { path?: string }) {
+            return CAPABILITY_PATHS.has(ctx.path ?? "");
+          },
+          handler: createAuthMiddleware(async (ctx) => {
+            const hookCtx = ctx as unknown as FactorHookContext;
+            const userId = hookCtx.context.session?.user.id ?? hookCtx.context.newSession?.user.id;
+            if (!userId) {
+              return;
+            }
+            try {
+              await reconcileFactorSettings(userId);
+            } catch {
+              metric("auth_factor_reconcile", 1, { outcome: "error" });
             }
           }),
         },

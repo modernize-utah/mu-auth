@@ -7,7 +7,7 @@ src/components/layout      shells
 src/components/views       screens
 src/hooks                  React Query hooks
 src/stores                 Zustand
-src/lib                    shared pure helpers, including brand checks
+src/lib                    shared helpers, client fetch, and copy maps
 src/server/tenancy         tenant id checks and query scoping
 src/server/auth            credentials, session mapping, mail delivery
 src/server/notes           note service
@@ -20,7 +20,7 @@ prisma/migrations
 
 ## Rendering
 
-Cache Components are on. The home page is a Server Component. The tenant brand, which depends on the request host, sits inside `Suspense` so the rest of the page can stay static.
+Cache Components are on. The home page is a Server Component. The session-dependent frame sits inside `Suspense` so the rest of the page can stay static.
 
 `/app` is a client workspace:
 
@@ -30,7 +30,7 @@ Cache Components are on. The home page is a Server Component. The tenant brand, 
 
 ## Services
 
-`createNotesService` is the only way notes are listed or created. Hono, MCP, and the backend-for-frontend all call it with an `Actor`. The actor's tenant id comes from a verified credential, never from a query string or body field.
+`createNotesService` is the only way notes are listed or created. Hono and MCP call it with an `Actor`. The actor's tenant id comes from a verified credential, never from a query string or body field.
 
 ## Data
 

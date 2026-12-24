@@ -1,9 +1,10 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { getAuth } from "@/lib/auth";
-import { isAuthenticator } from "@/lib/providers";
+import { getAuth } from "@/server/auth/auth";
+import { isAuthenticator } from "@/lib/auth-providers";
 import { authorizationRedirect, validateAuthorizeRequest } from "@/server/oauth/oauth-rules";
-import { getPrisma } from "@/server/db/client";
+import { readSessionAuthenticator } from "@/server/auth/session-store";
+import { oauthError, oauthUnavailable } from "@/server/oauth/http";
 import { getOauthService } from "@/server/oauth/runtime";
 
 function signInRedirect(
@@ -53,24 +54,21 @@ export async function POST(request: Request) {
   const service = getOauthService();
   const current = getAuth();
   if (!service || !current) {
-    return NextResponse.json({ error: "temporarily_unavailable" }, { status: 503 });
+    return oauthUnavailable();
   }
   if (!validated.ok) {
-    return NextResponse.json({ error: validated.error, error_description: validated.description }, { status: 400 });
+    return oauthError(validated.error, validated.description);
   }
   const session = await current.api.getSession({ headers: await headers() });
   if (!session) {
     return signInRedirect(request.url, fields);
   }
-  let authenticator = session.session.authenticator;
-  if (typeof authenticator !== "string" || !isAuthenticator(authenticator)) {
-    const row = await getPrisma().session.findFirst({
-      where: { id: session.session.id, userId: session.user.id },
-      select: { authenticator: true },
-    });
-    authenticator = row?.authenticator ?? undefined;
-  }
-  if (typeof authenticator !== "string" || !isAuthenticator(authenticator)) {
+  const stored = session.session.authenticator;
+  const authenticator =
+    typeof stored === "string" && isAuthenticator(stored)
+      ? stored
+      : await readSessionAuthenticator(session.session.id, session.user.id);
+  if (!authenticator) {
     return signInRedirect(request.url, fields);
   }
   const result = await service.authorize(
@@ -93,10 +91,7 @@ export async function POST(request: Request) {
         303,
       );
     }
-    return NextResponse.json(
-      { error: result.error, error_description: result.description },
-      { status: result.status },
-    );
+    return oauthError(result.error, result.description, result.status);
   }
   return NextResponse.redirect(result.redirectTo, 303);
 }

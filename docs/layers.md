@@ -1,10 +1,10 @@
 # Layers
 
-The notes feature is the example. Copy its path for the next resource.
+Accounts are the example for the signed-in portal. Notes are the example for the credential API and MCP. Copy the matching path for the next resource.
 
 ## 1. Schema
 
-`prisma/schema.prisma` defines `Tenant`, `Membership`, `ApiKey`, `Note`, and `FileAsset`.
+`prisma/schema.prisma` defines the tenant, membership, API key, note, OAuth, and identity tables.
 
 `prisma/migrations/20261124000000_init/migration.sql` creates the tables and the policies. After a schema change:
 
@@ -14,15 +14,18 @@ npm run db:migrate:dev
 
 Then update the forced row-level security section in that new migration. See [tenancy-and-security.md](tenancy-and-security.md).
 
-## 2. Service
+## 2. Services and repositories
 
-`src/server/notes/notes-service.ts` takes a repository. Tests in `notes-service.test.ts` pass a fake repository, including one that leaks another tenant's row. The service throws `TenantScopeError` when that happens.
+- `src/server/accounts` holds the account policy, repository, schemas, and members lookup.
+- `src/server/sessions/portal-sessions.ts` lists and revokes portal sessions.
+- `src/server/profile/profile-service.ts` builds the profile response. It only reads.
+- `src/server/notes/notes-service.ts` takes a repository. `notes-service.test.ts` passes a fake one, including one that leaks another tenant's row, and the service throws `TenantScopeError`.
 
-Brand checks live in `src/lib/brand.ts` so the server and the settings form share one contrast rule.
+Request bodies are parsed with zod schemas next to the service, such as `src/server/accounts/schemas.ts`.
 
 ## 3. API and MCP
 
-`src/server/api/create-api.ts` is the Hono app. `create-api.test.ts` creates a note with one credential and lists notes with another.
+`src/server/api/create-api.ts` is the Hono app behind `/api/v1`. `create-api.test.ts` creates a note with one credential and lists notes with another.
 
 `src/server/mcp/create-notes-server.ts` registers `notes_list` and `notes_create`. The tools close over the actor that was authenticated for that request.
 
@@ -30,22 +33,37 @@ Brand checks live in `src/lib/brand.ts` so the server and the settings form shar
 
 | Route | Use |
 | --- | --- |
-| `GET` and `POST /api/bff/notes` | Notes for the signed-in tenant |
-| `GET` and `PUT /api/bff/brand` | Tenant brand |
-| `POST /api/bff/files` | Private Blob upload |
+| `GET` and `POST /api/bff/accounts` | List accounts, create one (JSON or multipart with an image) |
+| `GET` and `PUT /api/bff/accounts/[accountId]` | Read and save one account, or rotate its secret |
+| `GET /api/bff/directory` | Members of the active account |
+| `GET` and `POST /api/bff/sessions` | List portal sessions, revoke one (204) |
+| `GET /api/bff/profile` | The signed-in person, connections, passkeys, and factors |
+| `GET` and `PATCH /api/bff/profile/factors` | Sign-in methods |
 
-These routes call `requireSessionActor`. They return 401 when nobody is signed in and 409 when the session has no tenant or the membership is gone.
+Handlers use the helpers in `src/server/http/bff.ts`:
+
+- `withSessionActor` resolves the caller and returns 401 before the handler runs when nobody is signed in. `withAccountActor` also returns 503 when the database is not configured.
+- `parseBody(request, schema)` reads JSON, or multipart with a `config` field and an optional `file`.
+- `toErrorResponse` maps typed errors to a status. Every error body is `{ error, code? }`.
+
+| Error | Status |
+| --- | --- |
+| `ValidationError` | 400 |
+| `AccountAccessError` | 403 or 404 |
+| `TenantScopeError` | 404, reported as `Not found` |
+| `HttpError` | its own status |
+| `StorageUnavailableError` | 503 |
 
 ## 5. Interface
 
 | Path | Role |
 | --- | --- |
-| `src/hooks/use-notes.ts` | React Query for notes |
-| `src/hooks/use-brand.ts` | React Query for branding |
+| `src/lib/bff-client.ts` and `src/lib/bff-types.ts` | Fetch helper and shared response types |
+| `src/hooks` | React Query hooks and small client hooks |
 | `src/stores/ui-store.ts` | Mobile navigation open state |
-| `src/components/layout` | Public header and app shell |
-| `src/components/views` | Overview, notes, and branding screens |
-| `src/app/page.tsx` | Server-rendered home |
+| `src/components/layout` | Public header, app shell, tabs, and `FormField` |
+| `src/components/accounts`, `profile`, `auth` | Feature components |
+| `src/components/views` | One screen per route |
 | `src/app/app` | Signed-in workspace |
 
-A view does not import `src/server/db`. A hook does not import Prisma. A Server Component does not call React Query.
+A view does not import `src/server`. A hook does not import Prisma. A Server Component does not call React Query. ESLint enforces the first rule.

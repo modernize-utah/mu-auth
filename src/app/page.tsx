@@ -7,6 +7,7 @@ import { PublicFrameFallback, PublicHeader } from "@/components/layout/public-he
 import { BrandMark } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { readPublicSession } from "@/server/auth/public-session";
+import { PublicMain } from "@/components/layout/page";
 
 export const instant = false;
 
@@ -33,9 +34,9 @@ async function HomeScreen() {
   return (
     <>
       <PublicHeader />
-      <main id="main" className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 py-16 md:px-6">
+      <PublicMain>
         {intro}
-      </main>
+      </PublicMain>
       <PublicFooter />
     </>
   );

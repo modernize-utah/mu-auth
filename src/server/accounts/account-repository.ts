@@ -1,3 +1,4 @@
+import "server-only";
 import { canManageAccount } from "@/server/accounts/account-policy";
 import type { AccountRecord, AccountRepository, PublicAccount } from "@/server/accounts/account-service";
 import { createId, withScope } from "@/server/db/scoped";

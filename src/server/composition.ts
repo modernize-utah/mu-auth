@@ -1,4 +1,5 @@
-import { getAuth } from "@/lib/auth";
+import "server-only";
+import { getAuth } from "@/server/auth/auth";
 import { authenticateRequest } from "@/server/auth/authenticate";
 import type { Actor } from "@/server/auth/actor";
 import { createNotesService } from "@/server/notes/notes-service";
@@ -7,12 +8,8 @@ import {
   confirmMembership,
   createTenantNote,
   findActiveApiKey,
-  findPublicBrand,
   listTenantNotes,
-  readBrand,
-  writeBrand,
 } from "@/server/db/records";
-import type { TenantBrand } from "@/lib/brand";
 
 export async function verifyAccessToken(token: string) {
   const current = getAuth();
@@ -48,19 +45,4 @@ export function getNotesService() {
     list: listTenantNotes,
     create: createTenantNote,
   });
-}
-
-export async function getBrand(tenantId: string) {
-  return readBrand(tenantId);
-}
-
-export async function saveBrand(tenantId: string, brand: TenantBrand) {
-  return writeBrand(tenantId, brand);
-}
-
-export async function getPublicBrand(slug: string) {
-  if (!hasDatabase()) {
-    return null;
-  }
-  return findPublicBrand(slug);
 }

@@ -1,5 +1,7 @@
+import "server-only";
 import { accountImageSrc } from "@/lib/account-image";
-import { configuredSocialProviders, LOCAL_AUTHENTICATORS, type Authenticator } from "@/lib/providers";
+import { configuredSocialProviders, LOCAL_AUTHENTICATORS, type Authenticator } from "@/lib/auth-providers";
+import { APP_NAME } from "@/lib/brand";
 import { safeInternalPath } from "@/lib/return-to";
 import { hasDatabase } from "@/server/db/client";
 import { findPublicClient } from "@/server/oauth/oauth-repository";
@@ -22,8 +24,8 @@ export async function loadSignInContext(search: {
   const configured = Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET);
   const returnTo = safeInternalPath(search.return_to ?? null);
   const clientId = search.client_id ?? null;
-  let title = "Modernize Utah";
-  let description = "Sign in once, then use that identity across Modernize Utah applications.";
+  let title = APP_NAME;
+  let description = `Sign in once, then use that identity across ${APP_NAME} applications.`;
   let imageUrl: string | null = null;
   const methods: Authenticator[] = [...LOCAL_AUTHENTICATORS];
 

@@ -12,14 +12,13 @@ The target is WCAG 2.2 AA.
 - Form fields use `Label` with `htmlFor`.
 - Alerts use the shadcn alert, which has `role="alert"`.
 - The mobile menu is a dialog sheet with a title.
-- Brand colors are rejected below a 4.5:1 contrast ratio.
 - The Next.js ESLint config includes `eslint-plugin-jsx-a11y`. shadcn primitives are built on Radix.
 
 ## What you add with a feature
 
 - Name every control that does not have visible text.
 - Keep a visible focus ring. The button styles already include `focus-visible:ring`.
-- Do not convey state by color alone. Pair a color with text, as the branding preview does.
+- Do not convey state by color alone. Pair a color with text or an icon.
 - Write an empty state and an error state in text.
 - If a control opens a dialog, move focus into it and return focus on close. The sheet primitive does this.
 - Run `npm run test:e2e`. The home spec fails when axe reports a violation.

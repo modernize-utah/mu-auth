@@ -22,12 +22,13 @@ export function ThemeToggle() {
     <Button
       type="button"
       variant="outline"
-      size="icon"
-      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+      size="icon-lg"
+      aria-label="Dark mode"
       aria-pressed={dark}
+      title={dark ? "Switch to light mode" : "Switch to dark mode"}
       onClick={() => setTheme(dark ? "light" : "dark")}
     >
-      {dark ? <SunIcon /> : <MoonIcon />}
+      {dark ? <MoonIcon aria-hidden /> : <SunIcon aria-hidden />}
     </Button>
   );
 }

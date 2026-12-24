@@ -55,11 +55,7 @@ The first sign-up creates the user, a tenant, and an owner membership. No webhoo
 
 Create a public Blob store and connect it to the project. Account images are stored with public access so the browser can load the Blob URL directly. Production reads `BLOB_STORE_ID` through Vercel OIDC. Local uploads also need `BLOB_READ_WRITE_TOKEN` in `.env.local`.
 
-Files are stored under `tenants/<tenantId>/`. The browser uploads through `POST /api/bff/files` as `multipart/form-data` with a `file` field.
-
-## Tenant subdomains
-
-`NEXT_PUBLIC_ROOT_DOMAIN` is the site apex, such as `example.com`. A host of `acme.example.com` loads that tenant's public brand on the server. `localhost` without a subdomain does not select a tenant.
+Images are stored under `tenants/<tenantId>/`. The account form sends an image to `/api/bff/accounts` as `multipart/form-data` with a `config` JSON field and a `file` field.
 
 ## Scripts
 

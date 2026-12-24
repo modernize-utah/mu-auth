@@ -1,5 +1,5 @@
 import { identityNeedsDetails } from "@/lib/identity";
-import { MICROSOFT_TENANT_ID, SOCIAL_PROVIDERS, trustedOAuthProviderIds } from "@/lib/providers";
+import { MICROSOFT_TENANT_ID, SOCIAL_PROVIDERS, trustedOAuthProviderIds } from "@/lib/auth-providers";
 
 describe("oauth identity", () => {
   it("trusts every configured provider when linking by email", () => {

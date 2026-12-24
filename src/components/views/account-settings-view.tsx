@@ -1,368 +1,38 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ClientCredentialsDialog } from "@/components/client-credentials-dialog";
-import { CopyField } from "@/components/copy-field";
+import { AccountApplicationForm } from "@/components/accounts/account-application-form";
+import { AccountCredentialsCard } from "@/components/accounts/account-credentials-card";
+import { EmptyState, ErrorState, LoadingState } from "@/components/feedback/states";
 import { ListTabs, type ListTabItem } from "@/components/layout/list-tabs";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { useAccount, useUpdateAccount } from "@/hooks/use-accounts";
-import { forgetClientSecret, readClientSecret, rememberClientSecret } from "@/lib/client-secret";
-import {
-  ACCOUNT_IMAGE_ACCEPT,
-  ACCOUNT_IMAGE_ERROR,
-  ACCOUNT_IMAGE_MAX_BYTES,
-  accountImageSrc,
-  isHttpsImageUrl,
-  privateBlobPathname,
-  publicBlobPathname,
-} from "@/lib/account-image";
+import { useAccount } from "@/hooks/use-accounts";
 import type { AccountSection } from "@/lib/app-sections";
 
-const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
-
-function lines(value: string) {
-  return value
-    .split(/\n|,/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function fileError(file: File): string | null {
-  if (!IMAGE_TYPES.has(file.type) || file.size === 0 || file.size > ACCOUNT_IMAGE_MAX_BYTES) {
-    return ACCOUNT_IMAGE_ERROR;
-  }
-  return null;
-}
-
-function storedBlob(imageUrl: string, accountId: string) {
-  return Boolean(publicBlobPathname(imageUrl, accountId) || privateBlobPathname(imageUrl, accountId));
+function accountTabs(accountId: string): ListTabItem[] {
+  return [
+    { id: "application", label: "Application", href: `/app/accounts/${accountId}/application`, icon: "app-window" },
+    { id: "credentials", label: "Credentials", href: `/app/accounts/${accountId}/credentials`, icon: "key-round" },
+  ];
 }
 
 export function AccountSettingsView({ accountId, section }: { accountId: string; section: AccountSection }) {
   const account = useAccount(accountId);
-  const save = useUpdateAccount(accountId);
-  const rotate = useUpdateAccount(accountId);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [imageSource, setImageSource] = useState<"url" | "upload">("url");
-  const [imageUrl, setImageUrl] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imageError, setImageError] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const previewRef = useRef<string | null>(null);
-  const [domains, setDomains] = useState("");
-  const [callbacks, setCallbacks] = useState("");
-  const [allowlist, setAllowlist] = useState("");
-  const [secret, setSecret] = useState<string | null>(null);
   const current = account.data?.account;
   const canEdit = current?.role === "owner" || current?.role === "admin";
-  const imageSrc = accountImageSrc(imageUrl, accountId);
-
-  useEffect(() => {
-    return () => {
-      if (previewRef.current?.startsWith("blob:")) {
-        URL.revokeObjectURL(previewRef.current);
-      }
-    };
-  }, []);
-
-  function replacePreview(next: string | null) {
-    if (previewRef.current?.startsWith("blob:")) {
-      URL.revokeObjectURL(previewRef.current);
-    }
-    previewRef.current = next;
-    setPreviewUrl(next);
-  }
-
-  function chooseImageSource(next: "url" | "upload") {
-    setImageSource(next);
-    setImageError(null);
-    if (next === "url") {
-      setImageFile(null);
-      replacePreview(null);
-    }
-  }
-
-  useEffect(() => {
-    setSecret(readClientSecret(accountId));
-  }, [accountId]);
-
-  useEffect(() => {
-    if (!current) {
-      return;
-    }
-    setTitle(current.title);
-    setDescription(current.description);
-    setImageUrl(current.imageUrl ?? "");
-    setImageSource(current.imageUrl && storedBlob(current.imageUrl, accountId) ? "upload" : "url");
-    setImageFile(null);
-    setImageError(null);
-    if (previewRef.current?.startsWith("blob:")) {
-      URL.revokeObjectURL(previewRef.current);
-    }
-    previewRef.current = null;
-    setPreviewUrl(null);
-    setDomains(current.domains.join("\n"));
-    setCallbacks(current.callbacks.join("\n"));
-    setAllowlist(current.allowlist.join("\n"));
-  }, [accountId, current]);
-
-  const tabs: ListTabItem[] = [
-    { id: "application", label: "Application", href: `/app/accounts/${accountId}/application`, icon: "app-window" },
-    { id: "credentials", label: "Credentials", href: `/app/accounts/${accountId}/credentials`, icon: "key-round" },
-  ];
-
-  function hideSecret() {
-    forgetClientSecret(accountId);
-    setSecret(null);
-  }
-
-  function rotateSecret() {
-    if (!current) {
-      return;
-    }
-    rotate.mutate(
-      {
-        title: current.title,
-        description: current.description,
-        imageUrl: current.imageUrl,
-        domains: current.domains,
-        callbacks: current.callbacks,
-        allowlist: current.allowlist,
-        rotateSecret: true,
-      },
-      {
-        onSuccess: (result) => {
-          const issued = result.account.clientSecret ?? null;
-          setSecret(issued);
-          if (issued) {
-            rememberClientSecret(accountId, issued);
-          }
-        },
-      },
-    );
-  }
 
   return (
     <ListTabs
       label="Account"
       title={current?.title ?? "Account"}
       description="People see this title, description, and image when they sign in."
-      tabs={tabs}
+      tabs={accountTabs(accountId)}
       activeId={section}
     >
-      {account.isPending ? <p>Loading account</p> : null}
-      {account.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {account.error.message}
-        </p>
-      ) : null}
-      {!account.isPending && !account.isError && !current ? <p>Account not found.</p> : null}
-      {current && section === "credentials" ? (
-      <Card>
-        <CardHeader>
-          <CardTitle>Credentials</CardTitle>
-          <CardDescription>
-            The client id identifies this application. Creating the account or rotating the secret opens the client
-            secret once.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <CopyField id="client-id" label="Client ID" value={current.clientId} />
-          <ClientCredentialsDialog
-            open={secret !== null}
-            clientId={current.clientId}
-            clientSecret={secret ?? ""}
-            projectId={current.slug}
-            redirectUris={current.callbacks}
-            domains={current.domains}
-            onClose={hideSecret}
-          />
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <p className="text-sm font-medium">Client secret</p>
-              <p className="text-sm text-muted-foreground">
-                {current.hasClientSecret
-                  ? "A client secret is stored as a hash. It is shown in a dialog when it is issued, and closing that dialog removes the only readable copy."
-                  : "This application has no client secret. Issue one to use it as a confidential client."}
-              </p>
-            </div>
-            {canEdit ? (
-              <Button type="button" variant="outline" className="w-fit" disabled={rotate.isPending} onClick={rotateSecret}>
-                {current.hasClientSecret ? "Rotate client secret" : "Issue client secret"}
-              </Button>
-            ) : (
-              <p className="text-sm text-muted-foreground">Only an owner or admin can issue a new client secret.</p>
-            )}
-          </div>
-          {rotate.isError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {rotate.error.message}
-            </p>
-          ) : null}
-        </CardContent>
-      </Card>
-      ) : null}
+      {account.isPending ? <LoadingState label="Loading account" rows={2} /> : null}
+      {account.isError ? <ErrorState message={account.error.message} onRetry={() => void account.refetch()} /> : null}
+      {account.isSuccess && !current ? <EmptyState title="Account not found" description="It may have been removed, or you no longer have access." /> : null}
+      {current && section === "credentials" ? <AccountCredentialsCard account={current} canEdit={canEdit} /> : null}
       {current && section === "application" ? (
-      <Card>
-        <CardHeader>
-          <CardTitle>Application</CardTitle>
-          <CardDescription>
-            Choose the approved domains, callback URLs, and an optional email allowlist.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (imageSource === "url" && imageUrl.trim() && !isHttpsImageUrl(imageUrl)) {
-                setImageError("Image URL must be an https URL");
-                return;
-              }
-              if (imageSource === "upload" && imageFile) {
-                const problem = fileError(imageFile);
-                if (problem) {
-                  setImageError(problem);
-                  return;
-                }
-              }
-              setImageError(null);
-              const replacingImage = imageSource === "upload" && imageFile;
-              save.mutate({
-                title,
-                description,
-                imageUrl: replacingImage ? null : imageUrl || null,
-                image: replacingImage ? imageFile : null,
-                domains: lines(domains),
-                callbacks: lines(callbacks),
-                allowlist: lines(allowlist),
-              });
-            }}
-          >
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="config-title">App title</Label>
-              <Input id="config-title" required disabled={!canEdit} value={title} onChange={(event) => setTitle(event.target.value)} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="config-description">Description</Label>
-              <Textarea id="config-description" disabled={!canEdit} value={description} onChange={(event) => setDescription(event.target.value)} />
-            </div>
-            <fieldset className="flex flex-col gap-3" disabled={!canEdit || save.isPending}>
-              <legend className="text-sm font-medium">App image</legend>
-              <p className="text-sm text-muted-foreground">Optional. People see this image when they sign in.</p>
-              <div className="flex flex-wrap gap-4">
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="config-image-source"
-                    checked={imageSource === "url"}
-                    onChange={() => chooseImageSource("url")}
-                  />
-                  From a URL
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="config-image-source"
-                    checked={imageSource === "upload"}
-                    onChange={() => chooseImageSource("upload")}
-                  />
-                  Upload a file
-                </label>
-              </div>
-              {imageSource === "url" ? (
-                <div key="config-image-url" className="flex flex-col gap-1.5">
-                  <Label htmlFor="config-image">Image URL</Label>
-                  <Input
-                    id="config-image"
-                    type="url"
-                    inputMode="url"
-                    placeholder="https://example.org/logo.png"
-                    disabled={!canEdit}
-                    value={imageUrl}
-                    aria-invalid={imageError ? true : undefined}
-                    onChange={(event) => {
-                      setImageUrl(event.target.value);
-                      setImageError(null);
-                    }}
-                  />
-                </div>
-              ) : (
-                <div key="config-image-file" className="flex flex-col gap-1.5">
-                  <Label htmlFor="config-image-file">Image file</Label>
-                  <Input
-                    id="config-image-file"
-                    type="file"
-                    accept={ACCOUNT_IMAGE_ACCEPT}
-                    disabled={!canEdit}
-                    aria-invalid={imageError ? true : undefined}
-                    onChange={(event) => {
-                      const next = event.target.files?.[0] ?? null;
-                      setImageError(null);
-                      if (!next) {
-                        setImageFile(null);
-                        replacePreview(null);
-                        return;
-                      }
-                      const problem = fileError(next);
-                      if (problem) {
-                        setImageFile(null);
-                        replacePreview(null);
-                        setImageError(problem);
-                        event.target.value = "";
-                        return;
-                      }
-                      setImageFile(next);
-                      replacePreview(URL.createObjectURL(next));
-                    }}
-                  />
-                  <p className="text-sm text-muted-foreground">PNG, JPEG, WebP, or GIF under 2 MB. The file is stored in the public Blob store.</p>
-                </div>
-              )}
-              {imageSource === "url" && imageSrc ? <img src={imageSrc} alt="" className="h-12 w-12 rounded-md object-cover" /> : null}
-              {imageSource === "upload" && (previewUrl || imageSrc) ? (
-                <img src={previewUrl || imageSrc || ""} alt="" className="h-12 w-12 rounded-md object-cover" />
-              ) : null}
-              {imageError ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {imageError}
-                </p>
-              ) : null}
-            </fieldset>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="config-domains">Approved domains</Label>
-              <Textarea id="config-domains" disabled={!canEdit} value={domains} onChange={(event) => setDomains(event.target.value)} placeholder="example.org" />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="config-callbacks">Callback URLs</Label>
-              <Textarea id="config-callbacks" disabled={!canEdit} value={callbacks} onChange={(event) => setCallbacks(event.target.value)} placeholder="https://app.example.org/callback" />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="config-allowlist">Email allowlist</Label>
-              <Textarea id="config-allowlist" disabled={!canEdit} value={allowlist} onChange={(event) => setAllowlist(event.target.value)} placeholder="Leave empty to allow any email" />
-            </div>
-            {save.isError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {save.error.message}
-              </p>
-            ) : null}
-            {canEdit ? (
-              <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={save.isPending}>
-                  Save
-                </Button>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">Only an owner or admin can change this account.</p>
-            )}
-          </form>
-        </CardContent>
-      </Card>
+        <AccountApplicationForm key={JSON.stringify(current)} account={current} canEdit={canEdit} />
       ) : null}
     </ListTabs>
   );

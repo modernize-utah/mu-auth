@@ -1,25 +1,19 @@
 # Theming
 
-Two layers of theme exist. They do different jobs.
-
 ## Light and dark
 
-`next-themes` sets the `class` attribute on `html`. The default is dark, and the system preference is available. `ThemeToggle` switches between light and dark and exposes `aria-pressed`.
+`next-themes` sets the `class` attribute on `html`. The default is dark, and the system preference is available. `ThemeToggle` switches between light and dark.
 
 Surface colors live as CSS variables in `src/app/globals.css`. Components use `bg-background`, `text-foreground`, `bg-card`, `text-muted-foreground`, and `border-border`. Do not add one-off hex colors on page backgrounds.
 
-## Tenant brand
+Use `text-link` for link-colored text. `--link` matches `--primary` in light mode and is lighter in dark mode, where the primary blue fails contrast on cards.
 
-Each tenant stores:
+`--card-shadow` has a light and a dark value and is exposed as the `shadow-card` utility. The auth card uses it.
 
-- `brandPrimary` and `brandPrimaryForeground` as hex colors
-- `radius` as a `rem` length up to `2rem`
-- an optional `https` logo URL
+Long-form documentation uses the `.docs-prose` class in `globals.css` for lists, inline code, and tables. Use it instead of repeating arbitrary variants.
 
-`parseBrandInput` normalizes the colors and rejects the pair unless the contrast ratio is at least 4.5:1. The settings form uses the same function's contrast check and disables save when the pair fails. The server checks again on `PUT /api/bff/brand`.
+## Account images
 
-`BrandStyle` prints a `<style>` tag that sets `--primary`, `--primary-foreground`, `--ring`, and `--radius` on `:root` and `:root.dark`. Values are passed through `parseBrandInput` first, so a stored value cannot break out of the declaration.
+Each account can show an image on sign-in and consent screens. It is an `https` URL or an upload stored in Blob. There is no per-tenant color theme. The `brand_primary`, `brand_primary_foreground`, and `logo_url` columns remain in the schema, but no screen shows them.
 
-Public pages apply that tag when the host is `<slug>.<NEXT_PUBLIC_ROOT_DOMAIN>`. Signed-in branding is edited at `/app/settings` and stored on the tenant row.
-
-Shadcn primitives already read these variables. A new component should too.
+Shadcn primitives already read the theme variables. A new component should too.

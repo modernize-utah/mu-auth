@@ -8,7 +8,7 @@ Better Auth stores the identity: users, passwords, and provider connections. The
 
 ## Sign-in
 
-`/sign-in` and `/sign-up` are the portal forms.
+`/sign-in` and `/sign-up` are the portal forms. A child account that cannot use OAuth signs in at `/sign-in/child`.
 
 - Email and password. Passwords must be 12 to 128 characters.
 - Email code
@@ -17,6 +17,8 @@ Better Auth stores the identity: users, passwords, and provider connections. The
 - Google, Facebook, Instagram, X, Apple, LinkedIn, and GitHub, when that provider's client id and secret are set
 
 Social buttons appear only for providers that have credentials. The first sign-up creates the person and a personal account.
+
+A signed-in parent can create a child account with `POST /api/auth/create-child`. `GET` on that route returns the JSON contract. The body takes `username`, `password`, `parentAccountEmail`, `firstName`, and `lastName`. `allowOauth` is optional. `childAccountEmail` is required when `allowOauth` is true. When OAuth is allowed, the child can use the normal sign-in page. When it is not, the child uses `/sign-in/child` with the parent email, child username, and child password. A successful child sign-in emails the parent.
 
 `src/proxy.ts` checks that a session cookie exists on `/app`. The app layout and each backend-for-frontend handler check the session again. Without `DATABASE_URL` and `BETTER_AUTH_SECRET`, auth routes return 503 and the sign-in page explains what to set.
 

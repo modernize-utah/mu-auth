@@ -18,24 +18,25 @@ export function MethodChoices({
   return (
     <div className="flex flex-col gap-2">
       {choices.map((choice) => {
-        const titleId = `method-${choice.id}-title`;
         const detailId = `method-${choice.id}-detail`;
+        // The detail sits outside the button so its name stays the short title; the overlay keeps the whole card clickable.
         return (
-          <button
+          <div
             key={choice.id}
-            type="button"
-            aria-labelledby={titleId}
-            aria-describedby={detailId}
-            onClick={() => onSelect(choice.id)}
-            className="flex flex-col items-start gap-0.5 rounded-xl border border-border bg-background px-4 py-3 text-left transition-colors hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="relative flex flex-col items-start gap-0.5 rounded-xl border border-border bg-background px-4 py-3 transition-colors hover:bg-muted has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
           >
-            <span id={titleId} className="text-sm font-medium text-foreground">
+            <button
+              type="button"
+              aria-describedby={detailId}
+              onClick={() => onSelect(choice.id)}
+              className="text-left text-sm font-medium text-foreground outline-none after:absolute after:inset-0 after:rounded-xl"
+            >
               {choice.title}
-            </span>
+            </button>
             <span id={detailId} className="text-sm text-muted-foreground">
               {choice.detail}
             </span>
-          </button>
+          </div>
         );
       })}
     </div>

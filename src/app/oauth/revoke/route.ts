@@ -1,20 +1,20 @@
+import { oauthError, oauthUnavailable } from "@/server/oauth/http";
 import { getOauthService } from "@/server/oauth/runtime";
 
 export async function POST(request: Request) {
   const service = getOauthService();
   if (!service) {
-    return Response.json({ error: "temporarily_unavailable" }, { status: 503 });
+    return oauthUnavailable();
   }
   const params = new URLSearchParams(await request.text());
   const token = params.get("token") ?? "";
   const clientId = params.get("client_id") ?? "";
-  const clientSecret = params.get("client_secret");
   if (!token || !clientId) {
-    return Response.json({ error: "invalid_request", error_description: "token and client_id are required" }, { status: 400 });
+    return oauthError("invalid_request", "token and client_id are required");
   }
-  const result = await service.revoke(token, clientId, clientSecret);
+  const result = await service.revoke(token, clientId, params.get("client_secret"));
   if (!result.ok) {
-    return Response.json({ error: result.error, error_description: result.description }, { status: result.status });
+    return oauthError(result.error, result.description, result.status);
   }
-  return new Response(null, { status: 200 });
+  return new Response(null, { status: 200, headers: { "cache-control": "no-store" } });
 }

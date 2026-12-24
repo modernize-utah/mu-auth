@@ -1,31 +1,9 @@
 import type { Note } from "@/server/notes/notes-service";
-import type { TenantBrand } from "@/lib/brand";
 import { createId, withScope } from "@/server/db/scoped";
 import { generateApiKey } from "@/server/auth/credentials";
 import { createAccountIds } from "@/server/accounts/account-service";
 import { canManageAccount, preferredManagedTenantId } from "@/server/accounts/account-policy";
 import { personalTenantSlug } from "@/server/tenancy/tenant-id";
-
-type TenantRecord = {
-  id: string;
-  slug: string;
-  name: string;
-  brandPrimary: string;
-  brandPrimaryForeground: string;
-  logoUrl: string | null;
-  radius: string;
-};
-
-function toBrand(row: TenantRecord): TenantBrand {
-  return {
-    slug: row.slug,
-    name: row.name,
-    primary: row.brandPrimary,
-    foreground: row.brandPrimaryForeground,
-    logoUrl: row.logoUrl,
-    radius: row.radius,
-  };
-}
 
 export async function findTenantIdBySlug(slug: string): Promise<string | null> {
   return withScope({ type: "slug", slug }, async (db) => {
@@ -95,40 +73,6 @@ export async function ensurePersonalTenant(user: { id: string; email: string; na
   });
   await addMembership(tenantId, user.id, "owner");
   return tenantId;
-}
-
-export async function findPublicBrand(slug: string): Promise<TenantBrand | null> {
-  return withScope({ type: "slug", slug }, async (db) => {
-    const tenant = await db.tenant.findFirst({ where: { slug } });
-    if (!tenant) {
-      return null;
-    }
-    return toBrand(tenant as TenantRecord);
-  });
-}
-
-export async function readBrand(tenantId: string): Promise<TenantBrand | null> {
-  return withScope({ type: "tenant", tenantId }, async (db) => {
-    const tenant = await db.tenant.findFirst();
-    return tenant ? toBrand(tenant as TenantRecord) : null;
-  });
-}
-
-export async function writeBrand(tenantId: string, brand: TenantBrand): Promise<TenantBrand> {
-  await withScope({ type: "tenant", tenantId }, async (db) => {
-    await db.tenant.updateMany({
-      where: {},
-      data: {
-        slug: brand.slug,
-        name: brand.name,
-        brandPrimary: brand.primary,
-        brandPrimaryForeground: brand.foreground,
-        logoUrl: brand.logoUrl,
-        radius: brand.radius,
-      },
-    });
-  });
-  return brand;
 }
 
 export async function listTenantNotes(tenantId: string): Promise<Note[]> {
@@ -205,22 +149,5 @@ export async function addMembership(tenantId: string, userId: string, role = "me
 export async function removeMembership(tenantId: string, userId: string) {
   await withScope({ type: "tenant", tenantId }, async (db) => {
     await db.membership.deleteMany({ where: { userId } });
-  });
-}
-
-export async function recordFile(
-  tenantId: string,
-  file: { pathname: string; contentType: string; size: number },
-) {
-  await withScope({ type: "tenant", tenantId }, async (db) => {
-    await db.fileAsset.create({
-      data: {
-        id: createId("file"),
-        tenantId,
-        pathname: file.pathname,
-        contentType: file.contentType || "application/octet-stream",
-        size: file.size,
-      },
-    });
   });
 }

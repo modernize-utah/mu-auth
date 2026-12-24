@@ -1,0 +1,114 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { CodeField, EmailField, PasswordField } from "@/components/auth/auth-fields";
+import { authSubmitClass } from "@/components/auth/auth-screen";
+import { ChooseAnotherWay } from "@/components/auth/method-choices";
+import { Button } from "@/components/ui/button";
+
+type StepFormProps = {
+  pending: boolean;
+  onBack?: () => void;
+};
+
+function StepForm({
+  pending,
+  onBack,
+  canSubmit = true,
+  submitLabel = "Continue",
+  onSubmit,
+  children,
+  after,
+}: StepFormProps & {
+  canSubmit?: boolean;
+  submitLabel?: string;
+  onSubmit: () => void;
+  children?: ReactNode;
+  after?: ReactNode;
+}) {
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      {children}
+      <Button type="submit" disabled={pending || !canSubmit} className={authSubmitClass}>
+        {pending ? "Please wait…" : submitLabel}
+      </Button>
+      {after}
+      {onBack ? <ChooseAnotherWay onClick={onBack} /> : null}
+    </form>
+  );
+}
+
+export function PasswordForm({ onSubmit, ...props }: StepFormProps & { onSubmit: (email: string, password: string) => void }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  return (
+    <StepForm {...props} onSubmit={() => onSubmit(email, password)}>
+      <EmailField id="sign-in-email" value={email} onChange={setEmail} />
+      <PasswordField id="sign-in-password" value={password} onChange={setPassword} />
+    </StepForm>
+  );
+}
+
+export function AuthenticatorForm({ onSubmit, ...props }: StepFormProps & { onSubmit: (email: string, code: string) => void }) {
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  return (
+    <StepForm {...props} canSubmit={code.trim().length > 0} onSubmit={() => onSubmit(email, code.trim())}>
+      <EmailField id="authenticator-email" value={email} onChange={setEmail} />
+      <CodeField id="authenticator-code" label="Authenticator code" value={code} onChange={setCode} />
+    </StepForm>
+  );
+}
+
+export function OtpEmailForm({ onSubmit, ...props }: StepFormProps & { onSubmit: (email: string) => void }) {
+  const [email, setEmail] = useState("");
+  return (
+    <StepForm {...props} submitLabel="Email me a code" onSubmit={() => onSubmit(email)}>
+      <EmailField id="otp-email" value={email} onChange={setEmail} />
+    </StepForm>
+  );
+}
+
+export function CodeForm({
+  id,
+  label,
+  inputMode = "numeric",
+  onSubmit,
+  after,
+  ...props
+}: StepFormProps & {
+  id: string;
+  label: string;
+  inputMode?: "numeric" | "text";
+  after?: ReactNode;
+  onSubmit: (code: string) => void;
+}) {
+  const [code, setCode] = useState("");
+  return (
+    <StepForm {...props} canSubmit={code.trim().length > 0} onSubmit={() => onSubmit(code.trim())} after={after}>
+      <CodeField id={id} label={label} inputMode={inputMode} autoFocus value={code} onChange={setCode} />
+    </StepForm>
+  );
+}
+
+export function PasskeyStep({
+  pending,
+  onBack,
+  label = "Continue",
+  onContinue,
+}: StepFormProps & { label?: string; onContinue: () => void }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <Button type="button" disabled={pending} className={authSubmitClass} onClick={onContinue}>
+        {pending ? "Waiting for your passkey…" : label}
+      </Button>
+      {onBack ? <ChooseAnotherWay onClick={onBack} /> : null}
+    </div>
+  );
+}

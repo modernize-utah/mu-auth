@@ -1,6 +1,6 @@
 # Tenancy and security
 
-A tenant is one `tenants` row. Notes, API keys, files, and memberships belong to that row. Users themselves live in the identity tables and are not tenant-scoped. A request is allowed to name exactly one tenant, and only after a credential has been checked.
+A tenant is one `tenants` row. Notes, API keys, OAuth clients and sessions, and memberships belong to that row. Users themselves live in the identity tables and are not tenant-scoped. A request is allowed to name exactly one tenant, and only after a credential has been checked.
 
 ## How a tenant id is chosen
 
@@ -21,7 +21,7 @@ Application code runs inside `withScope`:
 
 Postgres then applies the policies in the initial migration. `FORCE ROW LEVEL SECURITY` includes the table owner, which is the role Neon gives the app. A forgotten filter therefore returns nothing instead of every tenant.
 
-Policies are permissive and OR together. That is why the API key policy is a separate `SELECT` policy that matches only the presented hash, and why the public brand path matches only the requested slug. Neither policy is a way to list all tenants.
+Policies are permissive and OR together. That is why the API key policy is a separate `SELECT` policy that matches only the presented hash, and why the slug lookup matches only the requested slug. Neither policy is a way to list all tenants.
 
 ## What each scope may touch
 
@@ -29,7 +29,7 @@ Policies are permissive and OR together. That is why the API key policy is a sep
 | --- | --- |
 | `tenant` | Read and write child rows for that tenant. Read or `updateMany` that tenant. |
 | `user` | `find` memberships for that user id. This is how sign-in finds the user's workspace. |
-| `slug` | `findFirst` the tenant, and the query select is forced to the id and brand fields. |
+| `slug` | `findFirst` the tenant, and the query select is forced to public columns. Provisioning uses it to check that a slug is free. |
 | `api-key` | `findFirst` an unrevoked key with that hash. |
 | `provision` | `create` a tenant whose id matches the scope. |
 
@@ -41,11 +41,11 @@ Policies are permissive and OR together. That is why the API key policy is a sep
 
 ## Files
 
-Object keys must start with `tenants/<tenantId>/`. `assertTenantBlobPath` rejects `..` and any other tenant prefix. Blob access is private. The browser never receives a store token. It posts the file to `/api/bff/files`, and the server writes the object and a `file_assets` row.
+Object keys must start with `tenants/<tenantId>/`. `assertTenantBlobPath` rejects `..` and any other tenant prefix. The only upload is an account image. The browser sends it with the account form to `/api/bff/accounts`, and the server checks the file's magic bytes and size before it writes `tenants/<tenantId>/logo.<ext>` with public access. The browser never receives a store token. An image stored in an older private store is served through `/api/account-images/[accountId]`.
 
-## Public brand
+## Slug lookup
 
-`acme.example.com` may read the id and brand columns for slug `acme`. The slug scope replaces `select`. Do not widen that select.
+The slug scope replaces `select` with public columns. Do not widen that select.
 
 ## Threats this does not solve
 

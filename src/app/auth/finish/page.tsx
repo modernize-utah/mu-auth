@@ -2,11 +2,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FinishIdentityPanel } from "@/components/auth/finish-identity-panel";
-import { getAuth } from "@/lib/auth";
+import { getAuth } from "@/server/auth/auth";
 import { identityNeedsDetails } from "@/lib/identity";
-import { AUTHENTICATOR_LABELS, isAuthenticator } from "@/lib/providers";
+import { AUTHENTICATOR_LABELS, isAuthenticator } from "@/lib/auth-providers";
 import { safeInternalPath } from "@/lib/return-to";
-import { getPrisma } from "@/server/db/client";
+import { readIdentity } from "@/server/auth/session-store";
 
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -29,10 +29,7 @@ async function FinishIdentityGate({
   if (!session) {
     redirect(returnTo ? `/sign-in?return_to=${encodeURIComponent(returnTo)}` : "/sign-in");
   }
-  const person = await getPrisma().user.findFirst({
-    where: { id: session.user.id },
-    select: { name: true, email: true },
-  });
+  const person = await readIdentity(session.user.id);
   if (!person || !identityNeedsDetails(person)) {
     redirect(destination);
   }

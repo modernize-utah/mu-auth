@@ -5,7 +5,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SignInPanel } from "@/components/auth/sign-in-panel";
 import { authClient } from "@/lib/auth-client";
-import type { Authenticator } from "@/lib/providers";
+import type { Authenticator } from "@/lib/auth-providers";
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn() }),

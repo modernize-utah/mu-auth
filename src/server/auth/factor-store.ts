@@ -1,4 +1,5 @@
-import { changeFactors, settingsFromFlags, type AuthFactorSettings, type FactorCapabilities, type FactorFlags } from "@/lib/auth-factors";
+import "server-only";
+import { changeFactors, factorsNeedSync, normalizeFactors, settingsFromFlags, type AuthFactorSettings, type FactorCapabilities, type FactorFlags } from "@/lib/auth-factors";
 import { getPrisma } from "@/server/db/client";
 
 export async function factorCapabilities(userId: string): Promise<FactorCapabilities> {
@@ -77,4 +78,18 @@ export async function saveFactorSettings(userId: string, input: { singleFactors:
     },
   });
   return { ok: true as const, settings: change.settings, capabilities };
+}
+
+/**
+ * Drops stored factors the person can no longer use, such as a passkey factor after the last passkey is removed.
+ */
+export async function reconcileFactorSettings(userId: string) {
+  const [stored, capabilities] = await Promise.all([readFactorSettings(userId), factorCapabilities(userId)]);
+  if (!stored) {
+    return;
+  }
+  const normalized = normalizeFactors(stored, capabilities);
+  if (factorsNeedSync(stored, normalized, stored.twoFactorEnabled)) {
+    await saveFactorSettings(userId, normalized);
+  }
 }

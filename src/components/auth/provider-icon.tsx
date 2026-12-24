@@ -1,4 +1,4 @@
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 export function ProviderIcon({ provider, className }: { provider: string; className?: string }) {
   const shared = cn("size-5 shrink-0", className);

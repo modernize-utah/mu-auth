@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { isAuthenticator } from "@/lib/providers";
+import { isAuthenticator } from "@/lib/auth-providers";
 import {
   callbackAllowed,
   emailAllowed,

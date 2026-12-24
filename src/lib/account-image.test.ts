@@ -1,8 +1,29 @@
-import { accountImageSrc, privateBlobPathname, publicBlobPathname } from "@/lib/account-image";
+import {
+  ACCOUNT_IMAGE_ERROR,
+  ACCOUNT_IMAGE_MAX_BYTES,
+  accountImageSrc,
+  privateBlobPathname,
+  publicBlobPathname,
+  validateAccountImageFile,
+} from "@/lib/account-image";
 
 const accountId = "tenant_clockedin";
 const privateBlobUrl = `https://store.private.blob.vercel-storage.com/tenants/${accountId}/logo.png`;
 const publicBlobUrl = `https://store.public.blob.vercel-storage.com/tenants/${accountId}/logo.png`;
+
+describe("validateAccountImageFile", () => {
+  it("accepts supported images up to 2 MB", () => {
+    expect(validateAccountImageFile({ type: "image/webp", size: ACCOUNT_IMAGE_MAX_BYTES })).toBeNull();
+  });
+
+  it.each([
+    { type: "image/svg+xml", size: 10 },
+    { type: "image/png", size: 0 },
+    { type: "image/png", size: ACCOUNT_IMAGE_MAX_BYTES + 1 },
+  ])("rejects %p", (file) => {
+    expect(validateAccountImageFile(file)).toBe(ACCOUNT_IMAGE_ERROR);
+  });
+});
 
 describe("account image urls", () => {
   it("keeps an external https image, uses a public blob directly, and rewrites a private blob", () => {

@@ -1,9 +1,9 @@
 /**
  * @jest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderWithQuery } from "@/test/render";
 import { AccountSettingsView } from "@/components/views/account-settings-view";
 import { rememberClientSecret } from "@/lib/client-secret";
 
@@ -22,14 +22,7 @@ const account = {
 };
 
 function renderView(section: "application" | "credentials") {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <AccountSettingsView accountId={account.id} section={section} />
-    </QueryClientProvider>,
-  );
+  return renderWithQuery(<AccountSettingsView accountId={account.id} section={section} />);
 }
 
 describe("AccountSettingsView credentials", () => {
@@ -78,13 +71,16 @@ describe("AccountSettingsView credentials", () => {
 
     renderView("credentials");
     await user.click(await screen.findByRole("button", { name: "Rotate client secret" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Rotate the client secret?" });
+    expect((global.fetch as jest.Mock).mock.calls.some((call) => call[1]?.method === "PUT")).toBe(false);
+    await user.click(within(confirm).getByRole("button", { name: "Rotate secret" }));
 
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText("Client ID")).toHaveValue(account.clientId);
     expect(within(dialog).getByLabelText("Client secret")).toHaveValue("mus_new_secret");
     expect(within(dialog).getByText(/you will not see this secret again/i)).toBeInTheDocument();
     const put = (global.fetch as jest.Mock).mock.calls.find((call) => call[1]?.method === "PUT");
-    const saved = JSON.parse(put[1].body);
+    const saved = JSON.parse((put[1].body as FormData).get("config") as string);
     expect(saved).toMatchObject({ title: account.title, rotateSecret: true });
     expect(saved).not.toHaveProperty("providers");
     expect(sessionStorage.getItem(`mu-auth:client-secret:${account.id}`)).toBe("mus_new_secret");
@@ -114,6 +110,24 @@ describe("AccountSettingsView credentials", () => {
 
     expect(screen.getByLabelText("Image file")).toBeInTheDocument();
     expect(screen.queryByLabelText("Image URL")).not.toBeInTheDocument();
+  });
+
+  it("asks before closing a secret that was not copied or downloaded", async () => {
+    const user = userEvent.setup();
+    rememberClientSecret(account.id, "mus_unsaved");
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ account }),
+    }) as unknown as typeof fetch;
+
+    renderView("credentials");
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getAllByRole("button", { name: "Close" })[0]);
+
+    const confirm = await screen.findByRole("alertdialog", { name: "Close without saving the secret?" });
+    await user.click(within(confirm).getByRole("button", { name: "Keep it open" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(sessionStorage.getItem(`mu-auth:client-secret:${account.id}`)).toBe("mus_unsaved");
   });
 
   it("opens the issued secret from account creation", async () => {

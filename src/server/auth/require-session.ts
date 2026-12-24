@@ -1,13 +1,15 @@
+import "server-only";
 import { headers } from "next/headers";
-import { getAuth } from "@/lib/auth";
+import { getAuth } from "@/server/auth/auth";
 import type { Actor } from "@/server/auth/actor";
+import { DATABASE_UNAVAILABLE } from "@/server/http/errors";
 import { actorFromSessionClaims } from "@/server/auth/session-actor";
 import { confirmMembership, findTenantIdForUser } from "@/server/db/records";
 
 export async function requireSessionActor(): Promise<Actor | Response> {
   const current = getAuth();
   if (!current) {
-    return Response.json({ error: "database is not configured" }, { status: 503 });
+    return Response.json({ error: DATABASE_UNAVAILABLE }, { status: 503 });
   }
   const session = await current.api.getSession({ headers: await headers() });
   const userId = session?.user.id ?? null;

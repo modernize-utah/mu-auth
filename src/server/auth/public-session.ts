@@ -1,5 +1,6 @@
+import "server-only";
 import { headers } from "next/headers";
-import { getAuth } from "@/lib/auth";
+import { getAuth } from "@/server/auth/auth";
 
 export async function readPublicSession(): Promise<{ email: string } | null> {
   const current = getAuth();

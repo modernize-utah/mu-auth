@@ -1,4 +1,3 @@
-import { sanitizeLogoUrl } from "@/lib/brand";
 import { ValidationError } from "@/server/tenancy/errors";
 
 const HOSTNAME = /^(?:localhost|xn--[a-z0-9-]+|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)$/;
@@ -24,11 +23,20 @@ export function normalizeImageUrl(value: string | null | undefined): string | nu
   if (!value || !value.trim()) {
     return null;
   }
-  const imageUrl = sanitizeLogoUrl(value);
+  const imageUrl = httpsUrl(value.trim());
   if (!imageUrl) {
     throw new ValidationError("Image URL must be an https URL");
   }
   return imageUrl;
+}
+
+function httpsUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 export function normalizeDomain(value: string): string {

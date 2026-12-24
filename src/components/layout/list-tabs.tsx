@@ -20,7 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { cn } from "cn";
+import { PageContainer, PageHeader, type PageWidth } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 
 const listTabIcons = {
@@ -59,6 +59,7 @@ export function ListTabs({
   tabs,
   activeId,
   width = "3xl",
+  footer,
   children,
 }: {
   label: string;
@@ -67,42 +68,47 @@ export function ListTabs({
   description?: string;
   tabs: ListTabItem[];
   activeId: string;
-  width?: "3xl" | "5xl";
+  width?: PageWidth;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <header className="shrink-0 border-b border-border px-4 py-4 md:px-6">
-        {kicker ? <p className="text-sm font-medium text-muted-foreground">{kicker}</p> : null}
-        <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
-        {description ? <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p> : null}
-      </header>
-      <div className="flex min-h-0 flex-1">
-        <nav aria-label={label} className="flex w-36 shrink-0 flex-col gap-1 overflow-hidden border-r border-border p-2 sm:w-52 md:w-60 md:p-3">
+    <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-hidden outline-none">
+      <div className="shrink-0 border-b px-4 py-4 md:px-6">
+        <PageHeader kicker={kicker} title={title} description={description} />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+        <nav
+          aria-label={label}
+          className="flex shrink-0 gap-1 overflow-x-auto border-b p-2 sm:w-52 sm:flex-col sm:overflow-x-visible sm:overflow-y-auto sm:border-r sm:border-b-0 md:w-60 md:p-3"
+        >
           {tabs.map((tab) => {
             const Icon = listTabIcons[tab.icon];
             const current = tab.id === activeId;
             return (
-              <Button key={tab.id} variant={current ? "secondary" : "ghost"} className="w-full justify-start" asChild>
-                <Link href={tab.href} aria-current={current ? "page" : undefined} title={tab.label}>
-                  <Icon />
-                  <span className="truncate">{tab.label}</span>
+              <Button
+                key={tab.id}
+                variant={current ? "secondary" : "ghost"}
+                className="h-11 shrink-0 justify-start sm:h-9 sm:w-full"
+                asChild
+              >
+                <Link href={tab.href} aria-current={current ? "page" : undefined}>
+                  <Icon aria-hidden />
+                  <span className="sm:truncate">{tab.label}</span>
                 </Link>
               </Button>
             );
           })}
         </nav>
-        <main id="main" key={activeId} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain outline-none">
-          <div
-            className={cn(
-              "mx-auto flex w-full flex-col gap-6 p-4 md:p-6",
-              width === "5xl" ? "max-w-5xl" : "max-w-3xl",
-            )}
-          >
-            {children}
-          </div>
-        </main>
+        <div key={activeId} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+          <PageContainer width={width}>{children}</PageContainer>
+          {footer ? (
+            <footer className="border-t">
+              <PageContainer width={width}>{footer}</PageContainer>
+            </footer>
+          ) : null}
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

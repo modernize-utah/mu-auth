@@ -1,28 +1,15 @@
 import { metric } from "@vercel/functions";
-import { requireSessionActor } from "@/server/auth/require-session";
+import type { FactorsResponse } from "@/lib/bff-types";
 import { saveFactorSettings } from "@/server/auth/factor-store";
+import { factorSettingsSchema } from "@/server/auth/schemas";
+import { errorResponse, parseBody, withSessionActor } from "@/server/http/bff";
 
-export async function PATCH(request: Request) {
-  const actor = await requireSessionActor();
-  if (actor instanceof Response) {
-    return actor;
-  }
-  if (!actor.userId) {
-    return Response.json({ error: "Sign in required" }, { status: 401 });
-  }
-  const body = (await request.json().catch(() => null)) as { singleFactors?: unknown; secondFactor?: unknown } | null;
-  if (!body) {
-    return Response.json({ error: "Choose a sign-in method from the list." }, { status: 400 });
-  }
-  const saved = await saveFactorSettings(actor.userId, {
-    singleFactors: body.singleFactors,
-    secondFactor: body.secondFactor,
-  });
+export const PATCH = withSessionActor(async ({ request, actor }) => {
+  const { data } = await parseBody(request, factorSettingsSchema);
+  const saved = await saveFactorSettings(actor.userId, data);
+  metric("auth_factor_update", 1, { outcome: saved.ok ? "saved" : saved.code });
   if (!saved.ok) {
-    metric("auth_factor_update", 1, { outcome: saved.code });
-    const status = saved.code === "AUTHENTICATOR_REQUIRED" ? 409 : 400;
-    return Response.json({ error: saved.message, code: saved.code }, { status });
+    return errorResponse(saved.message, saved.code === "AUTHENTICATOR_REQUIRED" ? 409 : 400, saved.code);
   }
-  metric("auth_factor_update", 1, { outcome: "saved" });
-  return Response.json({ factors: saved.settings, capabilities: saved.capabilities });
-}
+  return Response.json({ factors: saved.settings, capabilities: saved.capabilities } satisfies FactorsResponse);
+});

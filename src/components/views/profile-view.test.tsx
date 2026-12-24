@@ -1,9 +1,9 @@
 /**
  * @jest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderWithQuery } from "@/test/render";
 import { ProfileView } from "@/components/views/profile-view";
 import { authClient } from "../../lib/auth-client";
 
@@ -26,14 +26,7 @@ const profile = {
 };
 
 function renderView() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <ProfileView />
-    </QueryClientProvider>,
-  );
+  return renderWithQuery(<ProfileView />);
 }
 
 describe("profile", () => {

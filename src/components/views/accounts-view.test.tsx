@@ -1,9 +1,9 @@
 /**
  * @jest-environment jsdom
  */
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderWithQuery } from "@/test/render";
 import { AccountsView } from "@/components/views/accounts-view";
 
 jest.mock("next/navigation", () => ({
@@ -11,14 +11,7 @@ jest.mock("next/navigation", () => ({
 }));
 
 function renderView() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <AccountsView section="create" />
-    </QueryClientProvider>,
-  );
+  return renderWithQuery(<AccountsView section="create" />);
 }
 
 describe("account creation image", () => {

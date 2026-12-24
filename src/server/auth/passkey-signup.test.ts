@@ -1,5 +1,12 @@
-import { passkeyRelyingParty, passkeySignUpContext, readPasskeySignUpContext } from "@/lib/passkey-signup";
-import { PASSKEY_EMAIL_TAKEN, PASSKEY_SIGN_IN_AGAIN, createPasskeyRegistrationUser, resolvePasskeyRegistration } from "@/server/auth/passkey-signup";
+import { passkeySignUpContext } from "@/lib/passkey-signup";
+import {
+  PASSKEY_EMAIL_TAKEN,
+  PASSKEY_SIGN_IN_AGAIN,
+  createPasskeyRegistrationUser,
+  passkeyRelyingParty,
+  readPasskeySignUpContext,
+  resolvePasskeyRegistration,
+} from "@/server/auth/passkey-signup";
 
 describe("passkey sign-up", () => {
   it("keeps production passkeys on mu-auth.org", () => {

@@ -1,12 +1,14 @@
-import { Suspense } from "react";
-import { accountImageSrc } from "@/lib/account-image";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { getAuth } from "@/lib/auth";
+import { Suspense } from "react";
+import { accountImageSrc } from "@/lib/account-image";
+import { authPageHref } from "@/lib/auth-flow";
+import { getAuth } from "@/server/auth/auth";
 import { validateAuthorizeRequest } from "@/server/oauth/oauth-rules";
 import { findPublicClient } from "@/server/oauth/oauth-repository";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AuthCard, AuthPolicies, AuthScreen, AuthScreenFallback, authSubmitClass } from "@/components/auth/auth-screen";
 import { Button } from "@/components/ui/button";
 
 function first(value: string | string[] | undefined) {
@@ -33,42 +35,39 @@ async function AuthorizeGate({
   const validated = validateAuthorizeRequest(fields);
   if (!validated.ok) {
     return (
-      <main id="main" className="mx-auto flex w-full max-w-lg flex-1 items-center p-6">
-        <Card className="w-full">
-          <CardHeader>
-            <CardTitle>This sign-in link is incomplete</CardTitle>
-            <CardDescription>{validated.description}</CardDescription>
-          </CardHeader>
-        </Card>
-      </main>
+      <AuthScreen>
+        <AuthCard heading="This sign-in link is incomplete" summary={validated.description}>
+          <Button variant="outline" asChild className={authSubmitClass}>
+            <Link href="/">Go to the portal home</Link>
+          </Button>
+        </AuthCard>
+      </AuthScreen>
     );
   }
 
   const current = getAuth();
   if (!current) {
     return (
-      <main id="main" className="mx-auto flex w-full max-w-lg flex-1 items-center p-6">
-        <Card className="w-full">
-          <CardHeader>
-            <CardTitle>Sign-in needs a database</CardTitle>
-            <CardDescription>Set DATABASE_URL and BETTER_AUTH_SECRET before applications can sign people in.</CardDescription>
-          </CardHeader>
-        </Card>
-      </main>
+      <AuthScreen>
+        <AuthCard heading="Sign-in needs a database" summary={"Set DATABASE_URL and BETTER_AUTH_SECRET before applications can sign people in."}>
+          <Button variant="outline" asChild className={authSubmitClass}>
+            <Link href="/">Go to the portal home</Link>
+          </Button>
+        </AuthCard>
+      </AuthScreen>
     );
   }
 
   const account = await findPublicClient(validated.value.clientId).catch(() => null);
   if (!account) {
     return (
-      <main id="main" className="mx-auto flex w-full max-w-lg flex-1 items-center p-6">
-        <Card className="w-full">
-          <CardHeader>
-            <CardTitle>Unknown application</CardTitle>
-            <CardDescription>This client id is not registered with the portal.</CardDescription>
-          </CardHeader>
-        </Card>
-      </main>
+      <AuthScreen>
+        <AuthCard heading="Unknown application" summary={"This client id is not registered with the portal."}>
+          <Button variant="outline" asChild className={authSubmitClass}>
+            <Link href="/">Go to the portal home</Link>
+          </Button>
+        </AuthCard>
+      </AuthScreen>
     );
   }
 
@@ -84,39 +83,38 @@ async function AuthorizeGate({
       scope: fields.scope,
       ...(fields.nonce ? { nonce: fields.nonce } : {}),
     }).toString()}`;
-    redirect(`/sign-in?client_id=${encodeURIComponent(fields.clientId)}&return_to=${encodeURIComponent(returnTo)}`);
+    redirect(authPageHref("/sign-in", fields.clientId, returnTo));
   }
 
   const imageSrc = accountImageSrc(account.imageUrl, account.id);
 
   return (
-    <main id="main" className="mx-auto flex w-full max-w-lg flex-1 items-center p-6">
-      <Card className="w-full">
-        <CardHeader>
-          {imageSrc ? <img src={imageSrc} alt="" className="mb-3 h-12 w-12 rounded-md object-cover" /> : null}
-          <CardTitle>Continue to {account.title}</CardTitle>
-          <CardDescription>
-            {account.description || "This application will receive your name, email, and the sign-in method you used."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form method="post" action="/oauth/approve" className="flex flex-col gap-3">
-            <input type="hidden" name="response_type" value={fields.responseType} />
-            <input type="hidden" name="client_id" value={fields.clientId} />
-            <input type="hidden" name="redirect_uri" value={fields.redirectUri} />
-            <input type="hidden" name="code_challenge" value={fields.codeChallenge} />
-            <input type="hidden" name="code_challenge_method" value={fields.codeChallengeMethod} />
-            <input type="hidden" name="state" value={fields.state} />
-            <input type="hidden" name="scope" value={fields.scope} />
-            {fields.nonce ? <input type="hidden" name="nonce" value={fields.nonce} /> : null}
-            <Button type="submit">Continue</Button>
-          </form>
-          <p className="mt-4 text-sm text-muted-foreground">
-            Signed in as {session.user.email}. Sessions for {account.title} stay separate from your other accounts.
-          </p>
-        </CardContent>
-      </Card>
-    </main>
+    <AuthScreen>
+      <AuthCard
+        imageUrl={imageSrc}
+        heading={`Continue to ${account.title}`}
+        summary={account.description || "This application will receive your name, email, and the sign-in method you used."}
+        footer={<p>Signed in as {session.user.email}</p>}
+      >
+        <form method="post" action="/oauth/approve" className="flex flex-col gap-4">
+          <input type="hidden" name="response_type" value={fields.responseType} />
+          <input type="hidden" name="client_id" value={fields.clientId} />
+          <input type="hidden" name="redirect_uri" value={fields.redirectUri} />
+          <input type="hidden" name="code_challenge" value={fields.codeChallenge} />
+          <input type="hidden" name="code_challenge_method" value={fields.codeChallengeMethod} />
+          <input type="hidden" name="state" value={fields.state} />
+          <input type="hidden" name="scope" value={fields.scope} />
+          {fields.nonce ? <input type="hidden" name="nonce" value={fields.nonce} /> : null}
+          <Button type="submit" className={authSubmitClass}>
+            Continue
+          </Button>
+        </form>
+        <p className="text-center text-sm text-muted-foreground">
+          {account.title} gets its own session. Your other applications stay signed in as they are.
+        </p>
+      </AuthCard>
+      <AuthPolicies />
+    </AuthScreen>
   );
 }
 
@@ -126,7 +124,7 @@ export default function AuthorizePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<main id="main" className="p-6">Loading</main>}>
+    <Suspense fallback={<AuthScreenFallback label="Loading" />}>
       <AuthorizeGate searchParams={searchParams} />
     </Suspense>
   );

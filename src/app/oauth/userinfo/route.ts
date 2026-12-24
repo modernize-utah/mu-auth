@@ -1,21 +1,18 @@
+import { bearerToken, oauthError, oauthJson, oauthUnavailable } from "@/server/oauth/http";
 import { getOauthService } from "@/server/oauth/runtime";
 
 export async function GET(request: Request) {
   const service = getOauthService();
   if (!service) {
-    return Response.json({ error: "temporarily_unavailable" }, { status: 503 });
+    return oauthUnavailable();
   }
-  const header = request.headers.get("authorization") ?? "";
-  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  const token = bearerToken(request);
   if (!token) {
-    return Response.json({ error: "invalid_token", error_description: "Bearer token is required" }, { status: 401 });
+    return oauthError("invalid_token", "Bearer token is required", 401);
   }
   const result = await service.userInfo(token);
   if (!result.ok) {
-    return Response.json(
-      { error: result.error, error_description: result.description },
-      { status: result.status, headers: { "cache-control": "no-store" } },
-    );
+    return oauthError(result.error, result.description, result.status);
   }
-  return Response.json(result.profile, { headers: { "cache-control": "no-store" } });
+  return oauthJson(result.profile);
 }

@@ -1,12 +1,12 @@
 import { metric } from "@vercel/functions";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { getAuth } from "@/lib/auth";
+import { getAuth } from "@/server/auth/auth";
 import { identityNeedsDetails } from "@/lib/identity";
-import { isAuthenticator } from "@/lib/providers";
+import { isAuthenticator } from "@/lib/auth-providers";
 import { missingSessionSignInUrl } from "@/lib/embedded-session";
 import { safeInternalPath } from "@/lib/return-to";
-import { getPrisma } from "@/server/db/client";
+import { readIdentity, saveSessionAuthenticator } from "@/server/auth/session-store";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -23,15 +23,9 @@ export async function GET(request: Request) {
     return NextResponse.redirect(missingSessionSignInUrl(url.toString(), safeInternalPath(url.searchParams.get("return_to"))));
   }
   if (authenticator && isAuthenticator(authenticator)) {
-    await getPrisma().session.updateMany({
-      where: { id: session.session.id, userId: session.user.id },
-      data: { authenticator },
-    });
+    await saveSessionAuthenticator(session.session.id, session.user.id, authenticator);
   }
-  const person = await getPrisma().user.findFirst({
-    where: { id: session.user.id },
-    select: { name: true },
-  });
+  const person = await readIdentity(session.user.id);
   if (person && identityNeedsDetails(person)) {
     const finish = new URL("/auth/finish", url);
     if (authenticator && isAuthenticator(authenticator)) {

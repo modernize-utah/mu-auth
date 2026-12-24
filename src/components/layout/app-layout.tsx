@@ -9,8 +9,9 @@ import { AccountMenu } from "@/components/layout/account-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { APP_NAME } from "@/lib/brand";
 import { useUiStore } from "@/stores/ui-store";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 const links: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/app", label: "Accounts", icon: LayoutGridIcon },
@@ -46,7 +47,7 @@ function NavLinks({
           <Button
             key={link.href}
             variant={current ? "secondary" : "ghost"}
-            className={cn("w-full", collapsed ? "justify-center px-0" : "justify-start")}
+            className={cn("h-11 w-full md:h-9", collapsed ? "justify-center px-0" : "justify-start")}
             asChild
           >
             <Link
@@ -55,7 +56,7 @@ function NavLinks({
               title={collapsed ? link.label : undefined}
               onClick={onNavigate}
             >
-              <Icon />
+              <Icon aria-hidden />
               <span className={cn("truncate", collapsed && "sr-only")}>{link.label}</span>
             </Link>
           </Button>
@@ -90,24 +91,24 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 md:px-4">
-        <Button type="button" variant="outline" size="icon" className="md:hidden" aria-label="Open navigation" onClick={() => setOpen(true)}>
-          <MenuIcon />
+        <Button type="button" variant="outline" size="icon-lg" className="md:hidden" aria-label="Open navigation" onClick={() => setOpen(true)}>
+          <MenuIcon aria-hidden />
         </Button>
         <Button
           type="button"
           variant="outline"
-          size="icon"
+          size="icon-lg"
           className="hidden md:inline-flex"
           aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
           aria-expanded={!collapsed}
           aria-controls="app-navigation"
           onClick={toggleCollapsed}
         >
-          <PanelLeftIcon />
+          <PanelLeftIcon aria-hidden />
         </Button>
         <Link href="/" className="flex min-w-0 items-center gap-2 text-sm font-semibold tracking-tight">
           <BrandMark />
-          <span className="truncate">Modernize Utah</span>
+          <span className="truncate">{APP_NAME}</span>
         </Link>
         <div className="ml-auto flex items-center gap-2">
           <ThemeToggle />
@@ -125,7 +126,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left">
           <SheetHeader>
-            <SheetTitle>Modernize Utah</SheetTitle>
+            <SheetTitle>{APP_NAME}</SheetTitle>
           </SheetHeader>
           <div className="px-4">
             <NavLinks onNavigate={() => setOpen(false)} />

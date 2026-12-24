@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DocumentationPage, isDocumentationSection } from "@/components/views/documentation-view";
+import { DocumentationContent } from "@/components/views/documentation-view";
+import { isDocumentationSection } from "@/lib/documentation-sections";
 
 export const metadata: Metadata = {
   title: "Documentation",
@@ -15,5 +16,5 @@ export default async function DocumentationSectionPage({ params }: { params: Pro
   if (!isDocumentationSection(section)) {
     notFound();
   }
-  return <DocumentationPage section={section} />;
+  return <DocumentationContent section={section} />;
 }

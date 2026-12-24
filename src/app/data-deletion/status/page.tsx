@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { LegalArticle, PublicFooter } from "@/components/layout/legal-article";
 import { PublicFrameFallback, PublicHeader } from "@/components/layout/public-header";
 import { deletionConfirmationIsValid } from "@/server/privacy/data-deletion";
+import { PublicMain } from "@/components/layout/page";
 
 export const metadata: Metadata = {
   title: "Deletion status",
@@ -40,7 +41,7 @@ async function DeletionStatus({
   return (
     <>
       <PublicHeader />
-      <main id="main" className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 py-12 md:px-6 md:py-16">
+      <PublicMain>
         <LegalArticle
           kicker="Privacy"
           title="Deletion status"
@@ -58,7 +59,7 @@ async function DeletionStatus({
             <p>Check the code from your deletion request and open the status link again.</p>
           )}
         </LegalArticle>
-      </main>
+      </PublicMain>
       <PublicFooter />
     </>
   );
