@@ -50,7 +50,7 @@ export function signJwt(
 export function verifyJwt(
   token: string,
   secret: string,
-  expected: { issuer: string; typ: "access" | "id"; now?: Date },
+  expected: { issuer: string; typ: "access" | "id"; now?: Date; ignoreExpiration?: boolean },
 ): JwtClaims | null {
   const parts = token.split(".");
   if (parts.length !== 3) {
@@ -69,7 +69,10 @@ export function verifyJwt(
   try {
     const parsed = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as JwtClaims;
     const now = Math.floor((expected.now ?? new Date()).getTime() / 1000);
-    if (parsed.iss !== expected.issuer || parsed.typ !== expected.typ || parsed.exp <= now) {
+    if (parsed.iss !== expected.issuer || parsed.typ !== expected.typ) {
+      return null;
+    }
+    if (!expected.ignoreExpiration && parsed.exp <= now) {
       return null;
     }
     if (!parsed.sub || !parsed.accountId || !parsed.sessionId || !parsed.authenticator) {

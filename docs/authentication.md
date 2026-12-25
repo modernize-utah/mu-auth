@@ -18,7 +18,7 @@ Better Auth stores the identity: users, passwords, and provider connections. The
 
 Social buttons appear only for providers that have credentials. The first sign-up creates the person and a personal account.
 
-A signed-in parent can create a child account with `POST /api/auth/create-child`. `GET` on that route returns the JSON contract. The body takes `username`, `password`, `parentAccountEmail`, `firstName`, and `lastName`. `allowOauth` is optional. `childAccountEmail` is required when `allowOauth` is true. When OAuth is allowed, the child can use the normal sign-in page. When it is not, the child uses `/sign-in/child` with the parent email, child username, and child password. A successful child sign-in emails the parent.
+A signed-in parent can create a child account with `POST /api/auth/create-child`. `GET` on that route returns the JSON contract. An application can call the same route with the parent's OAuth access token. That token stays valid while the application session is active, so the application does not need the parent to sign in again after 15 minutes. The body takes `username`, `password`, `parentAccountEmail`, `firstName`, and `lastName`. `allowOauth` is optional. `childAccountEmail` is required when `allowOauth` is true. When OAuth is allowed, the child can use the normal sign-in page. When it is not, the child uses `/sign-in/child` with the parent email, child username, and child password. A successful child sign-in emails the parent.
 
 `src/proxy.ts` checks that a session cookie exists on `/app`. The app layout and each backend-for-frontend handler check the session again. Without `DATABASE_URL` and `BETTER_AUTH_SECRET`, auth routes return 503 and the sign-in page explains what to set.
 
@@ -46,7 +46,7 @@ Rules:
 - `response_type=code` only. Implicit grants and the `plain` PKCE method are rejected.
 - `state` is required.
 - The code is single-use and lasts about 60 seconds.
-- Access and ID tokens are HS256 JWTs signed with `BETTER_AUTH_SECRET`. They last 15 minutes. There is no public JWKS. Applications that cannot hold the signing secret should call userinfo.
+- Access tokens and ID tokens are HS256 JWTs signed with `BETTER_AUTH_SECRET`. An access token stays valid while its application session is active. An ID token lasts 15 minutes. There is no public JWKS. Applications that cannot hold the signing secret should call userinfo.
 - Refresh tokens are opaque and hashed. Rotation issues a new token. Reuse revokes that token family and the portal session.
 - A public client omits the client secret and relies on PKCE. A confidential client must present the secret.
 - Scopes are `openid`, `profile`, and `email`.

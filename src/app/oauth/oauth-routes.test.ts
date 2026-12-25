@@ -13,7 +13,7 @@ const service = {
   userInfo: jest.fn(),
 };
 
-const issued = { access_token: "at", token_type: "Bearer", expires_in: 900, refresh_token: "mur_1", id_token: "it", scope: "openid" };
+const issued = { access_token: "at", token_type: "Bearer", expires_in: 2592000, refresh_token: "mur_1", id_token: "it", scope: "openid" };
 
 beforeEach(() => {
   jest.resetAllMocks();

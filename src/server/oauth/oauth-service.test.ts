@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createOauthService, type OauthAccount, type OauthRepository, type PortalSessionRecord, type StoredCode, type StoredRefresh } from "@/server/oauth/oauth-service";
-import { verifyJwt } from "@/server/oauth/jwt";
+import { signJwt, verifyJwt } from "@/server/oauth/jwt";
 import { sha256 } from "@/server/oauth/hash";
 
 const SECRET = "test-secret-that-is-long-enough";
@@ -222,6 +222,74 @@ describe("oauth service", () => {
       expect(afterReuse.ok).toBe(false);
       expect(sha256(exchanged.token.refresh_token)).not.toBe(sha256(rotated.token.refresh_token));
     }
+  });
+
+  it("keeps an access token valid while the application session is active", async () => {
+    const { repository, sessions } = memoryOauth([account()]);
+    let current = new Date("2026-12-25T19:00:00.000Z");
+    const service = createOauthService(repository, { secret: SECRET, issuer: ISSUER, now: () => current });
+    const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+    const authorized = await service.authorize(
+      {
+        responseType: "code",
+        clientId: "muc_clockedinclientid1",
+        redirectUri: "https://app.example.org/callback",
+        codeChallenge: challengeFor(verifier),
+        codeChallengeMethod: "S256",
+        state: "state-1",
+        scope: "openid email",
+        nonce: null,
+      },
+      user,
+      "email-password",
+    );
+    if (!authorized.ok) {
+      throw new Error(authorized.description);
+    }
+    const code = new URL(authorized.redirectTo).searchParams.get("code") ?? "";
+    const exchanged = await service.exchangeAuthorizationCode({
+      code,
+      redirectUri: "https://app.example.org/callback",
+      clientId: "muc_clockedinclientid1",
+      clientSecret: null,
+      codeVerifier: verifier,
+    });
+    if (!exchanged.ok) {
+      throw new Error(exchanged.description);
+    }
+    expect(exchanged.token.expires_in).toBeGreaterThan(29 * 24 * 60 * 60);
+    const accessClaims = verifyJwt(exchanged.token.access_token, SECRET, { issuer: ISSUER, typ: "access", now: current });
+    const idClaims = verifyJwt(exchanged.token.id_token, SECRET, { issuer: ISSUER, typ: "id", now: current });
+    expect(accessClaims?.exp).toBe(Math.floor(sessions[0]!.expiresAt.getTime() / 1000));
+    expect(idClaims?.exp).toBe(Math.floor(current.getTime() / 1000) + 15 * 60);
+
+    current = new Date("2026-12-25T19:16:00.000Z");
+    expect(verifyJwt(exchanged.token.access_token, SECRET, { issuer: ISSUER, typ: "access", now: current })?.sub).toBe(
+      user.id,
+    );
+    const stillActive = await service.userInfo(exchanged.token.access_token);
+    expect(stillActive.ok && stillActive.profile.sub).toBe(user.id);
+
+    const expiredAccess = signJwt(
+      {
+        sub: user.id,
+        email: user.email,
+        name: user.name,
+        accountId: "tenant_clockedin",
+        sessionId: sessions[0]!.id,
+        authenticator: "email-password",
+        scope: "openid email",
+        clientId: "muc_clockedinclientid1",
+      },
+      { secret: SECRET, issuer: ISSUER, ttlSeconds: 60, typ: "access", now: new Date("2026-12-25T19:00:00.000Z") },
+    );
+    expect(verifyJwt(expiredAccess, SECRET, { issuer: ISSUER, typ: "access", now: current })).toBeNull();
+    const previouslyIssued = await service.userInfo(expiredAccess);
+    expect(previouslyIssued.ok && previouslyIssued.profile.sub).toBe(user.id);
+
+    sessions[0]!.revokedAt = current;
+    const revoked = await service.userInfo(exchanged.token.access_token);
+    expect(revoked.ok).toBe(false);
   });
 
   it("rejects a verifier that does not match and a redirect registered for another account", async () => {

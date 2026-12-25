@@ -286,8 +286,8 @@ export function EmbedSection() {
       <p>
         The application server exchanges the code within 60 seconds and reads the profile. A confidential
         client adds <code>client_secret</code> on the server. A public client omits it. Return the access token
-        and ID token to the parent page. Keep the refresh token on the server and refresh it before{" "}
-        <code>expires_in</code> elapses.
+        and ID token to the parent page. Keep the refresh token on the server. The access token stays valid
+        while the application session is active.
       </p>
       <CodeBlock label="Exchange the code and return the JWTs">{`const tokenResponse = await fetch(new URL("/oauth/token", issuer), {
   method: "POST",
@@ -350,14 +350,16 @@ export function ExchangeSection() {
       <CodeBlock label="Token response">{`{
   "access_token": "<jwt>",
   "token_type": "Bearer",
-  "expires_in": 900,
+  "expires_in": 2592000,
   "refresh_token": "mur_…",
   "id_token": "<jwt>",
   "scope": "openid profile email"
 }`}</CodeBlock>
       <p>
-        The access token and ID token are HS256 JWTs that expire after 15 minutes. This portal does not publish
-        a public signing key. Read the person from the userinfo endpoint with the access token.
+        The access token and ID token are HS256 JWTs. The access token stays valid while the application
+        session is active, and <code>expires_in</code> is the remaining session lifetime in seconds. The ID
+        token expires after 15 minutes. This portal does not publish a public signing key. Read the person
+        from the userinfo endpoint with the access token.
       </p>
     </>
   );
@@ -382,7 +384,8 @@ export function ProfileSection() {
         <code>authenticator</code> is the method used for that application session, such as{" "}
         <code>email-password</code>, <code>otp</code>, <code>passkey</code>, <code>email-authenticator</code>,{" "}
         <code>google</code>, or <code>github</code>. A revoked or expired session returns{" "}
-        <code>invalid_token</code>.
+        <code>invalid_token</code>. An access token remains valid for userinfo and for{" "}
+        <code>/api/auth/create-child</code> while that session is active.
       </p>
     </>
   );
@@ -392,9 +395,10 @@ export function RefreshSection() {
   return (
     <>
       <p>
-        Exchange a refresh token before the access token expires. Each successful refresh returns a new access
-        token, ID token, and refresh token. The presented refresh token cannot be used again. Presenting a
-        refresh token that was already rotated revokes that application session, and the person signs in again.
+        Refresh is optional while the application session is active, because the access token stays valid for
+        that session. Each successful refresh returns a new access token, ID token, and refresh token. The
+        presented refresh token cannot be used again. Presenting a refresh token that was already rotated
+        revokes that application session, and the person signs in again.
       </p>
       <CodeBlock label="Refresh an access token">{`curl -s -X POST "$ISSUER/oauth/token" \\
   -H "Content-Type: application/x-www-form-urlencoded" \\
@@ -450,7 +454,11 @@ export function LimitsSection() {
             <td>60 seconds, one use</td>
           </tr>
           <tr>
-            <th scope="row">Access token and ID token</th>
+            <th scope="row">Access token</th>
+            <td>Until the application session ends</td>
+          </tr>
+          <tr>
+            <th scope="row">ID token</th>
             <td>15 minutes</td>
           </tr>
           <tr>

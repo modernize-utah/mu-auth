@@ -13,7 +13,7 @@ import {
   type AuthorizeRequest,
 } from "@/server/oauth/oauth-rules";
 
-const ACCESS_TTL_SECONDS = 15 * 60;
+const ID_TTL_SECONDS = 15 * 60;
 const CODE_TTL_MS = 60 * 1000;
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -135,26 +135,41 @@ export function createOauthService(
       nonce: input.nonce,
     };
     const refreshToken = `mur_${randomBytes(32).toString("base64url")}`;
+    const issuedAt = now();
+    const accessTtlSeconds = Math.max(1, Math.floor((input.session.expiresAt.getTime() - issuedAt.getTime()) / 1000));
     return {
       access_token: signJwt(claims, {
         secret: options.secret,
         issuer: options.issuer,
-        ttlSeconds: ACCESS_TTL_SECONDS,
+        ttlSeconds: accessTtlSeconds,
         typ: "access",
-        now: now(),
+        now: issuedAt,
       }),
       id_token: signJwt(claims, {
         secret: options.secret,
         issuer: options.issuer,
-        ttlSeconds: ACCESS_TTL_SECONDS,
+        ttlSeconds: ID_TTL_SECONDS,
         typ: "id",
-        now: now(),
+        now: issuedAt,
       }),
       refresh_token: refreshToken,
       token_type: "Bearer",
-      expires_in: ACCESS_TTL_SECONDS,
+      expires_in: accessTtlSeconds,
       scope: input.scope,
     };
+  }
+
+  function sessionIsActive(session: PortalSessionRecord | null, accountId: string, userId?: string, authenticator?: string) {
+    if (!session || session.revokedAt || session.expiresAt <= now() || session.accountId !== accountId) {
+      return false;
+    }
+    if (userId && session.userId !== userId) {
+      return false;
+    }
+    if (authenticator && session.authenticator !== authenticator) {
+      return false;
+    }
+    return true;
   }
 
   return {
@@ -242,7 +257,7 @@ export function createOauthService(
         return fail("invalid_grant", "code_verifier does not match the code challenge");
       }
       const session = await repository.findSession(consumed.sessionId, account.id);
-      if (!session || session.revokedAt || session.expiresAt <= now() || session.accountId !== account.id) {
+      if (!session || !sessionIsActive(session, account.id)) {
         return fail("invalid_grant", "Session is no longer active");
       }
       const user = await repository.findUser(consumed.userId);
@@ -294,7 +309,7 @@ export function createOauthService(
         return fail("invalid_grant", "Refresh token is no longer valid");
       }
       const session = await repository.findSession(current.sessionId, account.id);
-      if (!session || session.revokedAt || session.accountId !== account.id) {
+      if (!session || !sessionIsActive(session, account.id)) {
         return fail("invalid_grant", "Session is no longer active");
       }
       const user = await repository.findUser(current.userId);
@@ -331,19 +346,17 @@ export function createOauthService(
         }
       | OauthFailure
     > {
-      const claims = verifyJwt(accessToken, options.secret, { issuer: options.issuer, typ: "access", now: now() });
+      const claims = verifyJwt(accessToken, options.secret, {
+        issuer: options.issuer,
+        typ: "access",
+        now: now(),
+        ignoreExpiration: true,
+      });
       if (!claims) {
         return fail("invalid_token", "Access token is invalid", 401);
       }
       const session = await repository.findSession(claims.sessionId, claims.accountId);
-      if (
-        !session ||
-        session.revokedAt ||
-        session.expiresAt <= now() ||
-        session.userId !== claims.sub ||
-        session.accountId !== claims.accountId ||
-        session.authenticator !== claims.authenticator
-      ) {
+      if (!sessionIsActive(session, claims.accountId, claims.sub, claims.authenticator)) {
         return fail("invalid_token", "Session is no longer active", 401);
       }
       return {
@@ -369,7 +382,12 @@ export function createOauthService(
         await repository.revokeSession(refresh.sessionId, account.id);
         return { ok: true };
       }
-      const access = verifyJwt(token, options.secret, { issuer: options.issuer, typ: "access", now: now() });
+      const access = verifyJwt(token, options.secret, {
+        issuer: options.issuer,
+        typ: "access",
+        now: now(),
+        ignoreExpiration: true,
+      });
       if (access && access.clientId === account.clientId && access.accountId === account.id) {
         await repository.revokeSession(access.sessionId, account.id);
       }
