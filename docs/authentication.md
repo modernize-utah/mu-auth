@@ -20,6 +20,8 @@ Social buttons appear only for providers that have credentials. The first sign-u
 
 A signed-in parent can create a child account with `POST /api/auth/create-child`. `GET` on that route returns the JSON contract. An application can call the same route with the parent's OAuth access token. That token stays valid while the application session is active, so the application does not need the parent to sign in again after 15 minutes. The body takes `username`, `password`, `parentAccountEmail`, `firstName`, and `lastName`. `allowOauth` is optional. `childAccountEmail` is required when `allowOauth` is true. When OAuth is allowed, the child can use the normal sign-in page. When it is not, the child uses `/sign-in/child` with the parent email, child username, and child password. A successful child sign-in emails the parent.
 
+A signed-in person can confirm the current password with `POST /api/auth/check-password`. `GET` on that route returns the JSON contract. The same session cookie or OAuth access token used for create-child is accepted. The body takes `password`. A match returns `{ "status": true }`.
+
 `src/proxy.ts` checks that a session cookie exists on `/app`. The app layout and each backend-for-frontend handler check the session again. Without `DATABASE_URL` and `BETTER_AUTH_SECRET`, auth routes return 503 and the sign-in page explains what to set.
 
 ## Accounts

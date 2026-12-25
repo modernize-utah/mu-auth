@@ -385,7 +385,8 @@ export function ProfileSection() {
         <code>email-password</code>, <code>otp</code>, <code>passkey</code>, <code>email-authenticator</code>,{" "}
         <code>google</code>, or <code>github</code>. A revoked or expired session returns{" "}
         <code>invalid_token</code>. An access token remains valid for userinfo and for{" "}
-        <code>/api/auth/create-child</code> while that session is active.
+        <code>/api/auth/create-child</code> and <code>/api/auth/check-password</code> while that session is
+        active.
       </p>
     </>
   );
