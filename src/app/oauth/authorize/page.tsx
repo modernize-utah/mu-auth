@@ -8,6 +8,7 @@ import { authPageHref } from "@/lib/auth-flow";
 import { getAuth } from "@/server/auth/auth";
 import { validateAuthorizeRequest } from "@/server/oauth/oauth-rules";
 import { findPublicClient } from "@/server/oauth/oauth-repository";
+import { AuthorizeSessionActions } from "@/components/auth/authorize-session-actions";
 import { AuthCard, AuthPolicies, AuthScreen, AuthScreenFallback, authSubmitClass } from "@/components/auth/auth-screen";
 import { Button } from "@/components/ui/button";
 
@@ -71,18 +72,18 @@ async function AuthorizeGate({
     );
   }
 
+  const returnTo = `/oauth/authorize?${new URLSearchParams({
+    response_type: fields.responseType,
+    client_id: fields.clientId,
+    redirect_uri: fields.redirectUri,
+    code_challenge: fields.codeChallenge,
+    code_challenge_method: fields.codeChallengeMethod,
+    state: fields.state,
+    scope: fields.scope,
+    ...(fields.nonce ? { nonce: fields.nonce } : {}),
+  }).toString()}`;
   const session = await current.api.getSession({ headers: await headers() });
   if (!session) {
-    const returnTo = `/oauth/authorize?${new URLSearchParams({
-      response_type: fields.responseType,
-      client_id: fields.clientId,
-      redirect_uri: fields.redirectUri,
-      code_challenge: fields.codeChallenge,
-      code_challenge_method: fields.codeChallengeMethod,
-      state: fields.state,
-      scope: fields.scope,
-      ...(fields.nonce ? { nonce: fields.nonce } : {}),
-    }).toString()}`;
     redirect(authPageHref("/sign-in", fields.clientId, returnTo));
   }
 
@@ -94,7 +95,12 @@ async function AuthorizeGate({
         imageUrl={imageSrc}
         heading={`Continue to ${account.title}`}
         summary={account.description || "This application will receive your name, email, and the sign-in method you used."}
-        footer={<p>Signed in as {session.user.email}</p>}
+        footer={
+          <AuthorizeSessionActions
+            email={session.user.email}
+            signInHref={authPageHref("/sign-in", fields.clientId, returnTo)}
+          />
+        }
       >
         <form method="post" action="/oauth/approve" className="flex flex-col gap-4">
           <input type="hidden" name="response_type" value={fields.responseType} />

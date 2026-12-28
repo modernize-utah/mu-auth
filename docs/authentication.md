@@ -40,7 +40,7 @@ Applications use the authorization-code flow.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /oauth/authorize` | Start sign-in for a client |
+| `GET /oauth/authorize` | Start sign-in for a client. A signed-in person can continue, sign out, or switch accounts. |
 | `POST /oauth/approve` | Issue a one-time code after the person confirms |
 | `POST /oauth/token` | Exchange a code or rotate a refresh token |
 | `GET /oauth/userinfo` | Read the person represented by an access token |

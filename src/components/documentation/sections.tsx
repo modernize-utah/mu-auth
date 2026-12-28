@@ -167,10 +167,11 @@ window.location.assign(url);`}</CodeBlock>
         </tbody>
       </DocTable>
       <p>
-        A person who still needs to sign in is taken to the sign-in page and brought back to this request. After
-        they choose <strong>Continue</strong>, the browser returns to the callback with <code>code</code> and{" "}
-        <code>state</code>. The code starts with <code>mucode_</code>, works once, and expires 60 seconds after
-        it is issued.
+        A person who still needs to sign in is taken to the sign-in page and brought back to this request. The
+        confirmation screen shows the signed-in email, and that person can sign out or use a different account
+        before they continue. After they choose <strong>Continue</strong>, the browser returns to the callback
+        with <code>code</code> and <code>state</code>. The code starts with <code>mucode_</code>, works once,
+        and expires 60 seconds after it is issued.
       </p>
       <p>
         If the application refuses that email, the callback receives{" "}
