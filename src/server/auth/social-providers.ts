@@ -2,7 +2,12 @@ import "server-only";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { configuredSocialProviders, MICROSOFT_TENANT_ID } from "@/lib/auth-providers";
 
-type SocialProviderConfig = { clientId: string; clientSecret: string; tenantId?: string };
+type SocialProviderConfig = {
+  clientId: string;
+  clientSecret: string;
+  tenantId?: string;
+  prompt?: "select_account";
+};
 
 export function socialProviders() {
   const providers: Record<string, SocialProviderConfig> = {};
@@ -16,7 +21,11 @@ export function socialProviders() {
       continue;
     }
     providers[provider.provider] =
-      provider.provider === "microsoft" ? { clientId, clientSecret, tenantId: MICROSOFT_TENANT_ID } : { clientId, clientSecret };
+      provider.provider === "microsoft"
+        ? { clientId, clientSecret, tenantId: MICROSOFT_TENANT_ID }
+        : provider.provider === "google"
+          ? { clientId, clientSecret, prompt: "select_account" }
+          : { clientId, clientSecret };
   }
   return Object.keys(providers).length > 0 ? providers : undefined;
 }
