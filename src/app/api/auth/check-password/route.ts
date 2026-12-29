@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   }
   try {
     const { data } = await parseBody(request, checkPasswordSchema);
-    return Response.json(await checkPasswordForUser(userId, data.password));
+    return Response.json(await checkPasswordForUser(userId, data.password, data));
   } catch (error) {
     return toErrorResponse(error);
   }

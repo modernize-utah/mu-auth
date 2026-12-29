@@ -51,6 +51,8 @@ describe("/api/auth/check-password", () => {
     const response = await POST(jsonRequest("/api/auth/check-password", "POST", { password: "correct-horse-battery" }));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ status: true });
-    expect(checkPasswordForUser).toHaveBeenCalledWith("user_1", "correct-horse-battery");
+    expect(checkPasswordForUser).toHaveBeenCalledWith("user_1", "correct-horse-battery", {
+      password: "correct-horse-battery",
+    });
   });
 });
