@@ -13,7 +13,8 @@ export function SignInSection() {
         Create an identity at <Link href="/sign-up">sign-up</Link>, then return through{" "}
         <Link href="/sign-in">sign-in</Link>. The first sign-up also creates a personal account. A child
         account that cannot use OAuth signs in at <Link href="/sign-in/child">child sign-in</Link> with the
-        parent email, child username, and child password.
+        parent email, child username, and child password. A child with a real email can still use Email me a
+        code on the normal sign-in page.
       </p>
       <p>A person turns these methods on from their profile. Any method that is on can sign them in by itself:</p>
       <ul>

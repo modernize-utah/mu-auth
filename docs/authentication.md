@@ -8,7 +8,7 @@ Better Auth stores the identity: users, passwords, and provider connections. The
 
 ## Sign-in
 
-`/sign-in` and `/sign-up` are the portal forms. A child account that cannot use OAuth signs in at `/sign-in/child`.
+`/sign-in` and `/sign-up` are the portal forms. A child account that cannot use OAuth signs in at `/sign-in/child`. If that child has a real email address, **Email me a code** on `/sign-in` still works.
 
 - Email and password. Passwords must be 12 to 128 characters.
 - Email code
@@ -18,7 +18,7 @@ Better Auth stores the identity: users, passwords, and provider connections. The
 
 Social buttons appear only for providers that have credentials. The first sign-up creates the person and a personal account.
 
-A signed-in parent can create a child account with `POST /api/auth/create-child`. `GET` on that route returns the JSON contract. An application can call the same route with the parent's OAuth access token. That token stays valid while the application session is active, so the application does not need the parent to sign in again after 15 minutes. The body takes `username`, `password`, `parentAccountEmail`, `firstName`, and `lastName`. `allowOauth` is optional. `childAccountEmail` is required when `allowOauth` is true. When OAuth is allowed, the child can use the normal sign-in page. When it is not, the child uses `/sign-in/child` with the parent email, child username, and child password. A successful child sign-in emails the parent.
+A signed-in parent can create a child account with `POST /api/auth/create-child`. `GET` on that route returns the JSON contract. An application can call the same route with the parent's OAuth access token. That token stays valid while the application session is active, so the application does not need the parent to sign in again after 15 minutes. The body takes `username`, `password`, `parentAccountEmail`, `firstName`, and `lastName`. `allowOauth` is optional. `childAccountEmail` is required when `allowOauth` is true. When OAuth is allowed, the child can use the normal sign-in page. When it is not, the child uses `/sign-in/child` with the parent email, child username, and child password. A child with a real email can still request an email code on `/sign-in`. A successful child sign-in emails the parent.
 
 A signed-in person can confirm the current password with `POST /api/auth/check-password`. `GET` on that route returns the JSON contract. The same session cookie or OAuth access token used for create-child is accepted. The body takes `password`, and optional `userId` or `username`. Omit those identifiers to use the signed-in person. A parent may name one of their child accounts. A match returns `{ "status": true }`.
 

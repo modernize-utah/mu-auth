@@ -79,6 +79,29 @@ export function restrictedChildMustUseChildSignIn(user: { parentUserId: string |
   return Boolean(user.parentUserId) && !user.allowOauth;
 }
 
+export function emailCodeSignInAllowed(account: {
+  email: string;
+  factorOtp: boolean;
+  parentUserId: string | null;
+  allowOauth: boolean;
+}) {
+  if (isSyntheticChildEmail(account.email)) {
+    return false;
+  }
+  if (account.factorOtp) {
+    return true;
+  }
+  return restrictedChildMustUseChildSignIn(account);
+}
+
+export function restrictedChildMayUseEmailCode(user: {
+  email: string;
+  parentUserId: string | null;
+  allowOauth: boolean;
+}) {
+  return restrictedChildMustUseChildSignIn(user) && !isSyntheticChildEmail(user.email);
+}
+
 function normalizeEmail(value: string) {
   return value.trim().toLowerCase();
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import {
   createChildAccountService,
+  isSyntheticChildEmail,
   type ChildAccountRecord,
   type ChildAccountStore,
   type CreateChildInput,
@@ -73,7 +74,7 @@ function prismaChildAccountStore(): ChildAccountStore {
             allowOauth: input.allowOauth,
             factorEmailPassword: true,
             factorProvider: input.allowOauth,
-            factorOtp: input.allowOauth,
+            factorOtp: input.allowOauth || !isSyntheticChildEmail(input.email),
             factorPasskey: input.allowOauth,
             factorEmailAuthenticator: false,
           },

@@ -3,6 +3,8 @@ import {
   CREATE_CHILD_CONTRACT,
   childAccountEmailFor,
   createChildAccountService,
+  emailCodeSignInAllowed,
+  restrictedChildMayUseEmailCode,
   type ChildAccountRecord,
   type ChildAccountStore,
   type ParentAccount,
@@ -72,6 +74,45 @@ describe("create child contract", () => {
     expect(CREATE_CHILD_CONTRACT.fields.allowOauth.required).toBe(false);
     expect(CREATE_CHILD_CONTRACT.fields.childAccountEmail.required).toBe(false);
     expect(CREATE_CHILD_CONTRACT.fields.childAccountEmail.requiredWhen).toEqual({ allowOauth: true });
+  });
+});
+
+describe("email code sign-in", () => {
+  it("allows a real inbox even when a child account cannot use OAuth", () => {
+    expect(
+      emailCodeSignInAllowed({
+        email: "kid@example.com",
+        factorOtp: false,
+        parentUserId: parent.id,
+        allowOauth: false,
+      }),
+    ).toBe(true);
+    expect(
+      restrictedChildMayUseEmailCode({
+        email: "kid@example.com",
+        parentUserId: parent.id,
+        allowOauth: false,
+      }),
+    ).toBe(true);
+  });
+
+  it("keeps email codes off for a synthetic child address and for an adult who turned them off", () => {
+    expect(
+      emailCodeSignInAllowed({
+        email: childAccountEmailFor("kid.one"),
+        factorOtp: false,
+        parentUserId: parent.id,
+        allowOauth: false,
+      }),
+    ).toBe(false);
+    expect(
+      emailCodeSignInAllowed({
+        email: "adult@example.com",
+        factorOtp: false,
+        parentUserId: null,
+        allowOauth: true,
+      }),
+    ).toBe(false);
   });
 });
 

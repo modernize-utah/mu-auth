@@ -43,11 +43,16 @@ export async function readFactorSettings(userId: string): Promise<(AuthFactorSet
   return { ...user, ...settingsFromFlags(user) };
 }
 
-export async function findFactorFlagsByEmail(email: string): Promise<(FactorFlags & { id: string }) | null> {
+export async function findFactorFlagsByEmail(
+  email: string,
+): Promise<(FactorFlags & { id: string; email: string; parentUserId: string | null; allowOauth: boolean }) | null> {
   const user = await getPrisma().user.findFirst({
     where: { email: { equals: email, mode: "insensitive" } },
     select: {
       id: true,
+      email: true,
+      parentUserId: true,
+      allowOauth: true,
       factorEmailPassword: true,
       factorProvider: true,
       factorOtp: true,

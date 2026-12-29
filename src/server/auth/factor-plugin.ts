@@ -7,6 +7,7 @@ import { deleteSessionCookie, expireCookie, setSessionCookie } from "better-auth
 import { symmetricDecrypt } from "better-auth/crypto";
 import * as z from "zod";
 import { disabledFactorMessage, passkeySignInAllowed, passwordSecondStep, settingsFromFlags } from "@/lib/auth-factors";
+import { emailCodeSignInAllowed } from "@/server/auth/child-accounts";
 import { sendAuthEmail } from "@/server/auth/mailer";
 import { findFactorFlagsByEmail, readFactorSettings, reconcileFactorSettings } from "@/server/auth/factor-store";
 import { getPrisma } from "@/server/db/client";
@@ -237,7 +238,12 @@ export function authFactors() {
             if (!found) {
               return;
             }
-            const message = disabledFactorMessage(ctx.path ?? "", body, settingsFromFlags(found));
+            const path = ctx.path ?? "";
+            const otpPath = path === "/sign-in/email-otp" || (path === "/email-otp/send-verification-otp" && body?.type === "sign-in");
+            if (otpPath && emailCodeSignInAllowed(found)) {
+              return;
+            }
+            const message = disabledFactorMessage(path, body, settingsFromFlags(found));
             if (message) {
               throw APIError.from("FORBIDDEN", { message, code: "FACTOR_DISABLED" });
             }

@@ -2,7 +2,7 @@ import "server-only";
 import { APIError, createAuthEndpoint, createAuthMiddleware } from "better-auth/api";
 import { deleteSessionCookie, setSessionCookie } from "better-auth/cookies";
 import * as z from "zod";
-import { restrictedChildMustUseChildSignIn } from "@/server/auth/child-accounts";
+import { restrictedChildMayUseEmailCode, restrictedChildMustUseChildSignIn } from "@/server/auth/child-accounts";
 import { findChildSignInFlagsByEmail, readChildSignInFlags, signInChildAccount } from "@/server/auth/child-runtime";
 import { HttpError } from "@/server/http/errors";
 
@@ -30,12 +30,16 @@ function emailFromBody(body: unknown) {
   return body.email;
 }
 
-async function rejectRestrictedEmail(email: string) {
+function isEmailCodePath(path: string) {
+  return path === "/sign-in/email-otp" || path === "/email-otp/send-verification-otp";
+}
+
+async function rejectRestrictedEmail(email: string, path: string) {
   if (!email) {
     return;
   }
   const found = await findChildSignInFlagsByEmail(email);
-  if (found && restrictedChildMustUseChildSignIn(found)) {
+  if (found && restrictedChildMustUseChildSignIn(found) && !(isEmailCodePath(path) && restrictedChildMayUseEmailCode(found))) {
     throw APIError.from("FORBIDDEN", { message: CHILD_SIGN_IN_REQUIRED, code: "CHILD_SIGN_IN_REQUIRED" });
   }
 }
@@ -47,6 +51,9 @@ async function dropRestrictedSession(ctx: ChildHookContext) {
   }
   const flags = await readChildSignInFlags(created.user.id);
   if (!flags || !restrictedChildMustUseChildSignIn(flags)) {
+    return;
+  }
+  if (isEmailCodePath(ctx.path ?? "") && restrictedChildMayUseEmailCode(flags)) {
     return;
   }
   deleteSessionCookie(ctx as never, true);
@@ -107,7 +114,7 @@ export function childAccountsPlugin() {
             );
           },
           handler: createAuthMiddleware(async (ctx) => {
-            await rejectRestrictedEmail(emailFromBody(ctx.body));
+            await rejectRestrictedEmail(emailFromBody(ctx.body), ctx.path ?? "");
           }),
         },
       ],
