@@ -3,7 +3,6 @@ import { randomBytes } from "node:crypto";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { betterAuth } from "better-auth";
 import { APIError, getAuthoritativeSessionFromCtx } from "better-auth/api";
-import { nextCookies } from "better-auth/next-js";
 import { passkey } from "@better-auth/passkey";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { jwt } from "better-auth/plugins/jwt";
@@ -178,7 +177,6 @@ function buildAuth() {
         },
       }),
       ...(instagram ? [instagram] : []),
-      nextCookies(),
     ],
   });
 }

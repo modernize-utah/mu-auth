@@ -1,4 +1,5 @@
 import { toNextJsHandler } from "better-auth/next-js";
+import { withPartitionedAuthCookies } from "@/lib/embedded-session";
 import { getAuth } from "@/server/auth/auth";
 
 function unavailable() {
@@ -29,7 +30,7 @@ async function usernameSignUpDisabled(request: Request) {
   return null;
 }
 
-export function GET(request: Request) {
+export async function GET(request: Request) {
   const disabled = usernameSignInDisabled(request);
   if (disabled) {
     return disabled;
@@ -38,7 +39,10 @@ export function GET(request: Request) {
   if (!current) {
     return unavailable();
   }
-  return toNextJsHandler(current).GET(request);
+  return withPartitionedAuthCookies(
+    await toNextJsHandler(current).GET(request),
+    process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL,
+  );
 }
 
 export async function POST(request: Request) {
@@ -50,5 +54,8 @@ export async function POST(request: Request) {
   if (!current) {
     return unavailable();
   }
-  return toNextJsHandler(current).POST(request);
+  return withPartitionedAuthCookies(
+    await toNextJsHandler(current).POST(request),
+    process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL,
+  );
 }

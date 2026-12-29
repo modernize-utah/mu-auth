@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { getAuth } from "@/server/auth/auth";
 import { identityNeedsDetails } from "@/lib/identity";
 import { isAuthenticator } from "@/lib/auth-providers";
-import { missingSessionSignInUrl } from "@/lib/embedded-session";
+import { appendExpiredAuthCookies, missingSessionSignInUrl } from "@/lib/embedded-session";
 import { safeInternalPath } from "@/lib/return-to";
 import { readIdentity, saveSessionAuthenticator } from "@/server/auth/session-store";
 
@@ -20,7 +20,11 @@ export async function GET(request: Request) {
   const session = await current.api.getSession({ headers: await headers() });
   if (!session) {
     metric("auth.continue", 1, { outcome: "signed_out" });
-    return NextResponse.redirect(missingSessionSignInUrl(url.toString(), safeInternalPath(url.searchParams.get("return_to"))));
+    const response = NextResponse.redirect(
+      missingSessionSignInUrl(url.toString(), safeInternalPath(url.searchParams.get("return_to"))),
+    );
+    appendExpiredAuthCookies(response.headers, process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL);
+    return response;
   }
   if (authenticator && isAuthenticator(authenticator)) {
     await saveSessionAuthenticator(session.session.id, session.user.id, authenticator);
