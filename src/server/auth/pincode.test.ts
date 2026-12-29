@@ -103,6 +103,19 @@ describe("pincode contracts", () => {
   });
 });
 
+describe("pincode status", () => {
+  it("reports whether the signed-in person or a child has a pincode", async () => {
+    const { pincodes } = service();
+    await expect(pincodes.status(parent.id)).resolves.toEqual({ hasPincode: false, userId: parent.id });
+    await pincodes.create(parent.id, { pincode: "482917" });
+    await expect(pincodes.status(parent.id)).resolves.toEqual({ hasPincode: true, userId: parent.id });
+    await expect(pincodes.status(parent.id, { username: "kid.one" })).resolves.toEqual({
+      hasPincode: false,
+      userId: child.id,
+    });
+  });
+});
+
 describe("pincode create", () => {
   it("lets a signed-in person create a pincode for themselves", async () => {
     const { pincodes, store } = service();

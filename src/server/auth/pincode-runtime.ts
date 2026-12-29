@@ -67,3 +67,7 @@ export async function authenticatePincodeForUser(actorId: string, input: Pincode
 export async function updatePincodeForUser(actorId: string, input: PincodeInput) {
   return pincodeService().update(actorId, input);
 }
+
+export async function pincodeStatusForUser(actorId: string, input: { userId?: string; username?: string } = {}) {
+  return pincodeService().status(actorId, input);
+}

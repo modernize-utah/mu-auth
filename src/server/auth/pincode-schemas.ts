@@ -5,3 +5,8 @@ export const pincodeSchema = z.object({
   userId: z.string().optional(),
   username: z.string().optional(),
 });
+
+export const pincodeStatusSchema = z.object({
+  userId: z.string().optional(),
+  username: z.string().optional(),
+});

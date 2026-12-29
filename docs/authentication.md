@@ -26,6 +26,8 @@ A signed-in person can create a six-digit pincode with `POST /api/auth/create-pi
 
 A signed-in person can replace an existing pincode with `PATCH /api/auth/update-pincode`. `GET` on that route returns the JSON contract. The body matches create. A person may update their own pincode, and a parent may update a child account. The account must already have a pincode. A successful update clears a lock and returns `{ "status": true, "userId": "..." }`.
 
+A signed-in person can read whether a pincode is set with `GET` or `POST /api/auth/pincode-status`. Optional `userId` or `username` may name the signed-in person or a child account. The response is `{ "hasPincode": true, "userId": "..." }`.
+
 `src/proxy.ts` checks that a session cookie exists on `/app`. The app layout and each backend-for-frontend handler check the session again. Without `DATABASE_URL` and `BETTER_AUTH_SECRET`, auth routes return 503 and the sign-in page explains what to set.
 
 ## Accounts

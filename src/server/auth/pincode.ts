@@ -1,3 +1,4 @@
+import { resolveSelfOrChild } from "@/server/auth/account-target";
 import { HttpError } from "@/server/http/errors";
 
 const PINCODE = /^\d{6}$/;
@@ -50,43 +51,16 @@ function requirePincode(value: string) {
   return value;
 }
 
-function normalizeUsername(value: string) {
-  return value.trim().toLowerCase();
-}
-
 async function resolveTarget(store: PincodeStore, actorId: string, input: PincodeInput) {
-  const actor = await store.findById(actorId);
-  if (!actor) {
-    throw new HttpError("Sign in required", 401);
+  const target = await resolveSelfOrChild(store, actorId, input, {
+    message: "A pincode can be used only for yourself or a child account.",
+    code: "PINCODE_FORBIDDEN",
+  });
+  const full = await store.findById(target.id);
+  if (!full) {
+    throw new HttpError("That account was not found.", 404, "NOT_FOUND");
   }
-
-  const requestedId = input.userId?.trim() || undefined;
-  const requestedUsername = input.username?.trim() ? normalizeUsername(input.username) : undefined;
-
-  let target = actor;
-  if (requestedId) {
-    const found = await store.findById(requestedId);
-    if (!found) {
-      throw new HttpError("That account was not found.", 404, "NOT_FOUND");
-    }
-    target = found;
-  } else if (requestedUsername) {
-    const found = await store.findByUsername(requestedUsername);
-    if (!found) {
-      throw new HttpError("That account was not found.", 404, "NOT_FOUND");
-    }
-    target = found;
-  }
-
-  if (requestedId && requestedUsername && (target.id !== requestedId || target.username !== requestedUsername)) {
-    throw new HttpError("userId and username must name the same account.", 400, "INVALID_REQUEST");
-  }
-
-  if (target.id !== actor.id && target.parentUserId !== actor.id) {
-    throw new HttpError("A pincode can be used only for yourself or a child account.", 403, "PINCODE_FORBIDDEN");
-  }
-
-  return target;
+  return full;
 }
 
 export function createPincodeService(deps: {
@@ -113,6 +87,18 @@ export function createPincodeService(deps: {
       }
       await deps.store.savePincode(target.id, await deps.hashPincode(pincode));
       return { status: true as const, userId: target.id };
+    },
+
+    async status(actorId: string, input: { userId?: string; username?: string } = {}) {
+      const target = await resolveSelfOrChild(deps.store, actorId, input, {
+        message: "A pincode can be used only for yourself or a child account.",
+        code: "PINCODE_FORBIDDEN",
+      });
+      const full = await deps.store.findById(target.id);
+      if (!full) {
+        throw new HttpError("That account was not found.", 404, "NOT_FOUND");
+      }
+      return { hasPincode: Boolean(full.pincodeHash), userId: full.id };
     },
 
     async authenticate(actorId: string, input: PincodeInput) {
