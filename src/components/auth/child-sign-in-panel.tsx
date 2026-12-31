@@ -17,11 +17,12 @@ import { Button } from "@/components/ui/button";
 import { NAVIGATING, useAuthAction } from "@/components/auth/use-auth-action";
 import { SetupRequired } from "@/components/setup-required";
 import { authClient } from "@/lib/auth-client";
-import { continuePath, unwrap } from "@/lib/auth-flow";
+import { CancelSignIn } from "@/components/auth/authorize-form";
+import { authPageHref, continuePath, unwrap } from "@/lib/auth-flow";
 
 const FAILED = "Those child account details were not accepted.";
 
-export function ChildSignInPanel({ configured, returnTo }: { configured: boolean; returnTo: string | null }) {
+export function ChildSignInPanel({ configured, returnTo, clientId = null }: { configured: boolean; returnTo: string | null; clientId?: string | null }) {
   const [parentAccountEmail, setParentAccountEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -36,7 +37,7 @@ export function ChildSignInPanel({ configured, returnTo }: { configured: boolean
       <AuthCard
         heading="Child account sign-in"
         summary="Use the parent account email, then the child username and password."
-        footer={<AuthCrossLink prompt="Have a regular account?" href="/sign-in" label="Sign in" />}
+        footer={<AuthCrossLink prompt="Have a regular account?" href={authPageHref("/sign-in", clientId, returnTo)} label="Sign in" />}
       >
         <AuthNotices error={error} />
         <form
@@ -86,6 +87,8 @@ export function ChildSignInPanel({ configured, returnTo }: { configured: boolean
             {pending ? "Please wait…" : "Sign in"}
           </Button>
         </form>
+        <p className="text-center text-sm text-muted-foreground">Forgot your password? Ask your parent to reset it.</p>
+        <CancelSignIn returnTo={returnTo} />
       </AuthCard>
       <AuthPolicies />
     </AuthScreen>

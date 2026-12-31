@@ -15,6 +15,13 @@ model Tenant {
   description            String              @default("")
   clientId               String              @unique @map("client_id")
   clientSecretHash       String?             @map("client_secret_hash")
+  mobileClientId         String?             @unique @map("mobile_client_id")
+  mobileCallbacks        String[]            @default([]) @map("mobile_callbacks")
+  mobileAccountScope     Boolean             @default(false) @map("mobile_account_scope")
+  iosLoginMode           Boolean             @default(false) @map("ios_login_mode")
+  hideSocialLogin        Boolean             @default(false) @map("hide_social_login")
+  deletionWebhookUrl     String?             @map("deletion_webhook_url")
+  deletionWebhookSecret  String?             @map("deletion_webhook_secret")
   brandPrimary           String              @default("#18181b") @map("brand_primary")
   brandPrimaryForeground String              @default("#fafafa") @map("brand_primary_foreground")
   logoUrl                String?             @map("logo_url")
@@ -31,6 +38,7 @@ model Tenant {
   portalSessions         PortalSession[]
   oauthCodes             OauthCode[]
   oauthRefreshTokens     OauthRefreshToken[]
+  accountGrants          AccountGrant[]
 
   @@map("tenants")
 }
@@ -111,6 +119,7 @@ model User {
   pincodeHash     String?
   pincodeFailedCount Int    @default(0)
   pincodeLockedUntil DateTime?
+  emailRelayDisabled Boolean @default(false)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   sessions        Session[]
@@ -137,6 +146,8 @@ model Session {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   activeTenantId String?
   authenticator  String?
+  amr            String?
+  authTime       DateTime?
 
   @@unique([token])
   @@index([userId])
@@ -264,6 +275,9 @@ model PortalSession {
   revokedAt     DateTime?           @map("revoked_at")
   ipAddress     String?             @map("ip_address")
   userAgent     String?             @map("user_agent")
+  clientId      String?             @map("client_id")
+  amr           String?
+  authTime      DateTime?           @map("auth_time")
   tenant        Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   codes         OauthCode[]
   refreshTokens OauthRefreshToken[]
@@ -284,6 +298,7 @@ model OauthCode {
   codeChallenge String        @map("code_challenge")
   scope         String
   nonce         String?
+  clientId      String?       @map("client_id")
   expiresAt     DateTime      @map("expires_at")
   consumedAt    DateTime?     @map("consumed_at")
   tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -303,6 +318,8 @@ model OauthRefreshToken {
   familyId      String        @map("family_id")
   scope         String
   nonce         String?
+  clientId      String?       @map("client_id")
+  rotatedAt     DateTime?     @map("rotated_at")
   expiresAt     DateTime      @map("expires_at")
   revokedAt     DateTime?     @map("revoked_at")
   tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -311,6 +328,40 @@ model OauthRefreshToken {
   @@index([tenantId])
   @@index([familyId])
   @@map("oauth_refresh_tokens")
+}
+
+model AccountGrant {
+  id        String   @id
+  tenantId  String   @map("tenant_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
+  @@map("account_grants")
+}
+
+model PrivacyTask {
+  id            String   @id
+  kind          String
+  payload       String
+  attempts      Int      @default(0)
+  nextAttemptAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  @@index([nextAttemptAt])
+  @@map("privacy_tasks")
+}
+
+model OauthSigningKey {
+  id         String   @id
+  publicJwk  String
+  privateKey String
+  createdAt  DateTime @default(now())
+
+  @@map("oauth_signing_keys")
 }
 
 model RateLimit {

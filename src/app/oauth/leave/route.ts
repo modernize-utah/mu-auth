@@ -1,6 +1,5 @@
-import { appendExpiredAuthCookies } from "@/lib/embedded-session";
 import { safeInternalPath } from "@/lib/return-to";
-import { getAuth } from "@/server/auth/auth";
+import { signOutAndRedirect } from "@/server/auth/browser-sign-out";
 
 /**
  * Accepts the portal home or a sign-in URL whose return path stays inside this app.
@@ -23,31 +22,8 @@ export function leaveDestination(value: string) {
   return `${url.pathname}${url.search}`;
 }
 
-async function signOutPortalSession(request: Request) {
-  const current = getAuth();
-  if (!current) {
-    return;
-  }
-  const headers = new Headers({ "content-type": "application/json" });
-  const cookie = request.headers.get("cookie");
-  if (cookie) {
-    headers.set("cookie", cookie);
-  }
-  headers.set("origin", request.headers.get("origin") ?? new URL(request.url).origin);
-  await current.handler(
-    new Request(new URL("/api/auth/sign-out", request.url), {
-      method: "POST",
-      headers,
-      body: "{}",
-    }),
-  );
-}
-
 export async function POST(request: Request) {
   const form = await request.formData();
   const destination = leaveDestination(String(form.get("next") ?? ""));
-  await signOutPortalSession(request);
-  const headers = new Headers({ location: new URL(destination, request.url).toString() });
-  appendExpiredAuthCookies(headers, process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL);
-  return new Response(null, { status: 303, headers });
+  return signOutAndRedirect(request, new URL(destination, request.url).toString());
 }

@@ -35,4 +35,14 @@ describe("/api/auth/change-password", () => {
     await expect(response.json()).resolves.toEqual({ status: true, userId: "user_1" });
     expect(changePasswordForUser).toHaveBeenCalledWith("user_1", body);
   });
+
+  it("lets a signed-in child change their own password", async () => {
+    getSession.mockResolvedValue({ user: { id: "user_child" } });
+    jest.mocked(changePasswordForUser).mockResolvedValue({ status: true, userId: "user_child" });
+    const body = { currentPassword: "child-password-1", newPassword: "new-child-password" };
+    const response = await POST(jsonRequest("/api/auth/change-password", "POST", body));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ status: true, userId: "user_child" });
+    expect(changePasswordForUser).toHaveBeenCalledWith("user_child", body);
+  });
 });

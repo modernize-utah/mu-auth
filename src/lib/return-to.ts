@@ -1,4 +1,4 @@
-const ALLOWED = ["/oauth/authorize", "/app"];
+const ALLOWED = ["/oauth/authorize", "/app", "/account", "/data-deletion", "/auth/continue"];
 
 export function safeInternalPath(value: string | null | undefined): string | null {
   if (!value) {

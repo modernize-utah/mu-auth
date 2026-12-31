@@ -1,5 +1,6 @@
 import "server-only";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
+import { attemptStore } from "@/server/auth/challenge-store";
 import { createPasswordCheckService } from "@/server/auth/password-check";
 import { getPrisma } from "@/server/db/client";
 import { createId } from "@/server/db/scoped";
@@ -13,6 +14,7 @@ const accountSelect = {
 function passwordCheckService() {
   const prisma = getPrisma();
   return createPasswordCheckService({
+    attempts: attemptStore,
     store: {
       async findById(id) {
         return prisma.user.findFirst({

@@ -20,7 +20,8 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 5"] } },
+    { name: "desktop", testIgnore: /mobile-oauth/, use: { ...devices["Desktop Chrome"] } },
+    { name: "mobile", testIgnore: /mobile-oauth/, use: { ...devices["Pixel 5"] } },
+    { name: "iphone", testMatch: /mobile-oauth|auth-pages/, use: { ...devices["iPhone 15"] } },
   ],
 });

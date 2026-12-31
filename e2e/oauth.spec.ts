@@ -26,9 +26,11 @@ test("an application completes the authorization code flow", async ({ signedIn: 
   expect(clientSecret).toBeTruthy();
 
   let callbackUrl: URL | null = null;
-  await page.route(`${CALLBACK}**`, async (route) => {
-    callbackUrl = new URL(route.request().url());
-    await route.fulfill({ status: 200, contentType: "text/html", body: "<title>Callback</title><main><h1>Done</h1></main>" });
+  // Playwright does not route redirected requests, so read the redirect itself.
+  page.on("response", async (response) => {
+    if (response.url().endsWith("/oauth/approve") && response.status() === 303) {
+      callbackUrl = new URL((await response.allHeaders()).location ?? "");
+    }
   });
 
   const { verifier, challenge } = pkce();
@@ -112,7 +114,7 @@ test("authorize lets a signed-in person switch accounts or sign out", async ({ s
     scope: "openid profile email",
   });
   await page.goto(`/oauth/authorize?${authorize}`);
-  await expect(page.getByText(`Signed in as ${credentials.email}`)).toBeVisible();
+  await expect(page.getByRole("main").getByText(`Signed in as ${credentials.email}`)).toBeVisible();
   await page.getByRole("button", { name: "Use a different account" }).click();
   await expect(page.getByRole("heading", { level: 1, name: `Sign in to ${account.title}` })).toBeVisible();
   await expect(page).toHaveURL(/\/sign-in\?/);

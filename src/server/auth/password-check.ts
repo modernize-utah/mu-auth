@@ -1,4 +1,5 @@
 import { resolveSelfOrChild, type AccountTargetInput, type AccountTargetStore } from "@/server/auth/account-target";
+import { guardedAttempt, type AttemptStore } from "@/server/auth/attempts";
 import { HttpError } from "@/server/http/errors";
 
 export const CHECK_PASSWORD_CONTRACT = {
@@ -56,6 +57,7 @@ const PASSWORD_FORBIDDEN = {
 
 export function createPasswordCheckService(deps: {
   store: AccountTargetStore;
+  attempts?: AttemptStore;
   findPasswordHash: (userId: string) => Promise<string | null>;
   verifyPassword: (hash: string, password: string) => Promise<boolean>;
   savePassword?: (userId: string, passwordHash: string) => Promise<void>;
@@ -71,7 +73,7 @@ export function createPasswordCheckService(deps: {
     if (!hash) {
       throw new HttpError("This account does not have a password.", 400, "PASSWORD_NOT_SET");
     }
-    if (!(await deps.verifyPassword(hash, candidate))) {
+    if (!(await guardedAttempt(deps.attempts, `check-password:${userId}`, () => deps.verifyPassword(hash, candidate)))) {
       throw new HttpError("The password was not accepted.", 401, "INVALID_PASSWORD");
     }
   }

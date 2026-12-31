@@ -6,10 +6,11 @@ import { isProfileSection } from "@/lib/app-sections";
 export const metadata: Metadata = { title: "Profile" };
 export const instant = false;
 
-export default async function ProfileSectionPage({ params }: { params: Promise<{ section: string }> }) {
+export default async function ProfileSectionPage({ params, searchParams }: { params: Promise<{ section: string }>; searchParams: Promise<{ error?: string | string[] }> }) {
   const { section } = await params;
   if (!isProfileSection(section)) {
     notFound();
   }
-  return <ProfileView section={section} />;
+  const { error } = await searchParams;
+  return <ProfileView section={section} error={typeof error === "string" ? error : null} />;
 }

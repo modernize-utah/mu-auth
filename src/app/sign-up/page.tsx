@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AuthScreenFallback } from "@/components/auth/auth-screen";
 import { SignUpPanel } from "@/components/auth/sign-up-panel";
+import { signInErrorMessage } from "@/lib/embedded-session";
 import { loadSignInContext } from "@/server/auth/sign-in-context";
 
 async function SignUpGate({
@@ -19,6 +20,8 @@ async function SignUpGate({
       returnTo={context.returnTo}
       clientId={context.clientId}
       social={context.social}
+      loginHint={context.loginHint}
+      initialError={signInErrorMessage(Array.isArray(params.error) ? params.error[0] : params.error)}
     />
   );
 }

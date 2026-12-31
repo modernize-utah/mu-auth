@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   if (!token) {
     return oauthError("invalid_token", "Bearer token is required", 401);
   }
-  const result = await service.userInfo(token);
+  const result = await service.userInfo(token, { profileOnly: true });
   if (!result.ok) {
     return oauthError(result.error, result.description, result.status);
   }

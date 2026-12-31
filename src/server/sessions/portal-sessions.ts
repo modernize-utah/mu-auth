@@ -42,3 +42,12 @@ export async function listPortalSessionsWithTitles(userId: string) {
   );
   return sessions.map((session) => ({ ...session, accountTitle: titles.get(session.accountId) ?? session.accountId }));
 }
+
+export async function revokeAllPortalSessions(userId: string, authenticator?: string) {
+  await withScope({ type: "user", userId }, async (db) => {
+    await db.portalSession.updateMany({
+      where: { userId, revokedAt: null, ...(authenticator ? { authenticator } : {}) },
+      data: { revokedAt: new Date() },
+    });
+  });
+}

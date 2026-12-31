@@ -4,6 +4,7 @@ export const documentationSections = [
   { id: "sign-in", title: "Sign in", icon: "log-in" },
   { id: "register", title: "Register an application", icon: "app-window" },
   { id: "authorize", title: "Send someone to sign in", icon: "arrow-right" },
+  { id: "mobile", title: "Mobile apps", icon: "smartphone" },
   { id: "embed", title: "Embed sign-in", icon: "frame" },
   { id: "exchange", title: "Exchange the code", icon: "arrow-left-right" },
   { id: "profile", title: "Read the profile", icon: "user-round" },

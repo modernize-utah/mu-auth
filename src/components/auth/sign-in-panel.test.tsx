@@ -13,10 +13,9 @@ jest.mock("next/navigation", () => ({
 
 jest.mock("../../lib/auth-client", () => ({
   authClient: {
-    signIn: { email: jest.fn(), username: jest.fn(), emailOtp: jest.fn(), social: jest.fn(), passkey: jest.fn() },
+    signIn: { email: jest.fn(), username: jest.fn(), social: jest.fn(), passkey: jest.fn() },
     signOut: jest.fn(),
     $fetch: jest.fn(),
-    emailOtp: { sendVerificationOtp: jest.fn() },
     twoFactor: { enable: jest.fn(), verifyTotp: jest.fn(), verifyBackupCode: jest.fn() },
   },
 }));
@@ -38,7 +37,18 @@ function renderPanel(social: Array<{ authenticator: Authenticator; provider: str
   );
 }
 
+const post = authClient.$fetch as jest.Mock;
+const ok = (data: object) => ({ data, error: null });
+const sent = (path: string, body: object) => expect(post).toHaveBeenCalledWith(path, { method: "POST", body });
+const click = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+
+function respond(routes: Record<string, object>) {
+  post.mockImplementation(async (path: string) => ok(routes[path] ?? { match: 42, cooldown: 0 }));
+}
+
 describe("sign-in panel", () => {
+  beforeEach(() => jest.clearAllMocks());
+
   it("leads with email and password inside one card", async () => {
     renderPanel([{ authenticator: "google", provider: "google", label: "Google" }]);
 
@@ -60,68 +70,87 @@ describe("sign-in panel", () => {
     expect(screen.queryByRole("button", { name: "Continue with Google" })).not.toBeInTheDocument();
   });
 
-  it("opens passkey and authenticator choices in the same card", async () => {
+  it("starts the passkey prompt in one tap", async () => {
+    (authClient.signIn.passkey as jest.Mock).mockResolvedValue({ data: null, error: { message: "Cancelled" } });
     renderPanel();
+    await click("Use a passkey");
+    expect(authClient.signIn.passkey).toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cancelled");
 
-    expect(screen.getByRole("button", { name: "Use a passkey" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Use an authenticator app" })).toBeVisible();
-
-    await userEvent.click(screen.getByRole("button", { name: "Use a passkey" }));
-
-    expect(screen.getByRole("heading", { name: "Use a passkey" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Continue" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Choose another way" })).toBeVisible();
-    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "Choose another way" }));
-    await userEvent.click(screen.getByRole("button", { name: "Use an authenticator app" }));
-
+    await click("Use an authenticator app");
     expect(screen.getByLabelText("Email address")).toBeVisible();
     expect(screen.getByLabelText("Authenticator code")).toBeVisible();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 
+  it("returns social errors to the same screen", async () => {
+    (authClient.signIn.social as jest.Mock).mockResolvedValue(ok({}));
+    renderPanel([{ authenticator: "apple", provider: "apple", label: "Apple" }]);
+    expect(screen.getAllByRole("button")[0]).toHaveAccessibleName("Continue with Apple");
+    await click("Continue with Apple");
+    expect(authClient.signIn.social).toHaveBeenCalledWith(expect.objectContaining({ provider: "apple", errorCallbackURL: "/sign-in" }));
+  });
+
   it("shows the email code field only after the code is requested", async () => {
-    const sendCode = authClient.emailOtp.sendVerificationOtp as jest.Mock;
-    const signInWithCode = authClient.signIn.emailOtp as jest.Mock;
-    sendCode.mockResolvedValue({ data: { success: true }, error: null });
-    signInWithCode.mockResolvedValue({ data: { token: "session" }, error: null });
+    respond({ "/email-challenge/verify": { status: "signed-in" } });
     renderPanel();
-
-    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
-
-    expect(screen.getByRole("heading", { name: "Email me a code" })).toBeVisible();
-    expect(screen.getByLabelText("Email address")).toBeVisible();
+    await click("Email me a code");
+    expect(screen.getByLabelText("Email address")).toHaveAttribute("autocomplete", "username webauthn");
     expect(screen.queryByLabelText("Code")).not.toBeInTheDocument();
-
     await userEvent.type(screen.getByLabelText("Email address"), "ada@example.com");
-    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    await click("Email me a code");
 
-    expect(sendCode).toHaveBeenCalledWith({ email: "ada@example.com", type: "sign-in" });
-    expect(screen.queryByLabelText("Email address")).not.toBeInTheDocument();
+    sent("/email-challenge/start", { email: "ada@example.com", purpose: "sign-in", clientId: null });
     expect(await screen.findByLabelText("Code")).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Enter your code" })).toBeVisible();
-
-    await userEvent.type(screen.getByLabelText("Code"), "123456");
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-
-    expect(signInWithCode).toHaveBeenCalledWith({ email: "ada@example.com", otp: "123456" });
+    expect(screen.getByTestId("match-number")).toHaveTextContent("42");
+    await click("Send a new code");
+    await userEvent.type(await screen.findByLabelText("Code"), "123456");
+    await click("Continue");
+    sent("/email-challenge/verify", { purpose: "sign-in", code: "123456" });
   });
 
   it("shows an error when the email code sign-in fails", async () => {
-    const sendCode = authClient.emailOtp.sendVerificationOtp as jest.Mock;
-    const signInWithCode = authClient.signIn.emailOtp as jest.Mock;
-    sendCode.mockResolvedValue({ data: { success: true }, error: null });
-    signInWithCode.mockRejectedValue(new Error("Failed to fetch"));
+    post.mockResolvedValueOnce(ok({ match: 42, cooldown: 30 })).mockRejectedValueOnce(new Error("Failed to fetch"));
     renderPanel();
-
-    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    await click("Email me a code");
     await userEvent.type(screen.getByLabelText("Email address"), "ada@example.com");
-    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
-    await userEvent.type(await screen.findByLabelText("Code"), "123456");
-    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-
+    await click("Email me a code");
+    expect(await screen.findByRole("button", { name: /Send a new code in/ })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Code"), "123456");
+    await click("Continue");
     expect(await screen.findByRole("alert")).toHaveTextContent("Failed to fetch");
+  });
+
+  it("asks for an old credential before finishing an unverified account", async () => {
+    respond({
+      "/email-challenge/verify": { status: "proof-required", methods: ["password", "authenticator"], canDiscard: true },
+      "/email-challenge/ownership": { status: "signed-in" },
+    });
+    renderPanel();
+    await click("Email me a code");
+    await userEvent.type(screen.getByLabelText("Email address"), "ada@example.com");
+    await click("Email me a code");
+    await userEvent.type(await screen.findByLabelText("Code"), "123456");
+    await click("Continue");
+    await userEvent.click(await screen.findByRole("button", { name: "Use your authenticator app" }));
+    await userEvent.type(screen.getByLabelText("Authenticator code"), "654321");
+    await click("Continue");
+    sent("/email-challenge/ownership", { purpose: "sign-in", method: "authenticator", value: "654321" });
+  });
+
+  it("resets a forgotten password", async () => {
+    respond({ "/email-challenge/verify": { status: "verified" }, "/email-challenge/reset": { status: "reset" } });
+    renderPanel();
+    await click("Use email and password");
+    await click("Forgot password?");
+    await userEvent.type(screen.getByLabelText("Email address"), "ada@example.com");
+    await click("Email me a code");
+    await userEvent.type(await screen.findByLabelText("Code"), "123456");
+    await click("Continue");
+    await userEvent.type(await screen.findByLabelText("New password"), "a-new-long-password");
+    await click("Save password");
+    sent("/email-challenge/reset", { password: "a-new-long-password" });
+    expect(await screen.findByRole("status")).toHaveTextContent("Your password was changed");
   });
 
   it("shows when the browser did not keep the embedded session", () => {

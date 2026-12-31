@@ -12,7 +12,7 @@ async function ChildSignInGate({
   const clientId = Array.isArray(params.client_id) ? params.client_id[0] : params.client_id;
   const returnTo = Array.isArray(params.return_to) ? params.return_to[0] : params.return_to;
   const context = await loadSignInContext({ client_id: clientId, return_to: returnTo });
-  return <ChildSignInPanel configured={context.configured} returnTo={context.returnTo} />;
+  return <ChildSignInPanel configured={context.configured} returnTo={context.returnTo} clientId={context.clientId} />;
 }
 
 export default function ChildSignInPage({

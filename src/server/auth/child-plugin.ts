@@ -31,7 +31,7 @@ function emailFromBody(body: unknown) {
 }
 
 function isEmailCodePath(path: string) {
-  return path === "/sign-in/email-otp" || path === "/email-otp/send-verification-otp";
+  return path === "/sign-in/email-otp" || path === "/email-otp/send-verification-otp" || path.startsWith("/email-challenge/");
 }
 
 async function rejectRestrictedEmail(email: string, path: string) {
@@ -127,7 +127,8 @@ export function childAccountsPlugin() {
               path === "/sign-in/email-otp" ||
               path === "/sign-in/email-authenticator" ||
               path === "/passkey/verify-authentication" ||
-              path.startsWith("/callback/")
+              path.startsWith("/callback/") ||
+              path.startsWith("/email-challenge/")
             );
           },
           handler: createAuthMiddleware(async (ctx) => {

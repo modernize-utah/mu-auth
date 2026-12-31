@@ -15,6 +15,7 @@ import {
   PlusIcon,
   RefreshCwIcon,
   ShieldCheckIcon,
+  SmartphoneIcon,
   TimerIcon,
   UserRoundIcon,
   type LucideIcon,
@@ -38,6 +39,7 @@ const listTabIcons = {
   plus: PlusIcon,
   "refresh-cw": RefreshCwIcon,
   "shield-check": ShieldCheckIcon,
+  smartphone: SmartphoneIcon,
   timer: TimerIcon,
   "user-round": UserRoundIcon,
 } as const satisfies Record<string, LucideIcon>;

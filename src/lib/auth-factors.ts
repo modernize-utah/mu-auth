@@ -35,7 +35,7 @@ export const DEFAULT_AUTH_FACTORS: AuthFactorSettings = {
 
 export type SignInMethod = Exclude<SingleFactor, "provider">;
 
-export type SignUpMethod = "password" | "code" | "device" | "key" | "authenticator";
+export type SignUpMethod = "password" | "password-mfa" | "code" | "device" | "key" | "authenticator";
 
 type StepCopy = { title: string; detail: string; step: string };
 
@@ -64,8 +64,8 @@ export const SIGN_IN_METHOD_COPY: Record<SignInMethod, StepCopy> = {
   },
   otp: {
     title: "Email me a code",
-    detail: "We'll email you a code.",
-    step: "Enter your email. We'll email you a code.",
+    detail: "We'll email you a code and a link.",
+    step: "Enter your email. We'll email you a code and a link.",
   },
   passkey: {
     title: "Use a passkey",
@@ -84,6 +84,11 @@ export const SIGN_UP_METHOD_COPY: Record<SignUpMethod, StepCopy> = {
     title: "Use email and password",
     detail: "Create a password you can type next time.",
     step: "Enter your name, email, and a password. A password must be 12 to 128 characters.",
+  },
+  "password-mfa": {
+    title: "Use a password and a second step",
+    detail: "Your password plus a code from an authenticator app.",
+    step: "Enter your name, email, and a password. You will add an authenticator app next.",
   },
   code: {
     title: "Email me a code",

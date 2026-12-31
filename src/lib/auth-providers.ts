@@ -106,8 +106,32 @@ export function trustedOAuthProviderIds(): string[] {
   return SOCIAL_PROVIDERS.map((item) => item.provider);
 }
 
-export function configuredSocialProviders(env: Record<string, string | undefined> = process.env): SocialProvider[] {
-  return SOCIAL_PROVIDERS.filter((item) => env[item.envId] && env[item.envSecret]);
+type Env = Record<string, string | undefined>;
+
+export function appleKeyConfigured(env: Env = process.env): boolean {
+  return Boolean(env.APPLE_CLIENT_ID && env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY);
+}
+
+export function configuredSocialProviders(env: Env = process.env): SocialProvider[] {
+  return SOCIAL_PROVIDERS.filter((item) => (env[item.envId] && env[item.envSecret]) || (item.provider === "apple" && appleKeyConfigured(env)));
+}
+
+/**
+ * Orders and filters providers for one application. In iOS mode Apple comes first, and
+ * other providers are hidden when Apple is unavailable (App Review Guideline 4.8).
+ */
+export function visibleSocialProviders<T extends { authenticator: string }>(
+  providers: readonly T[],
+  policy: { iosLoginMode?: boolean; hideSocialLogin?: boolean },
+): T[] {
+  if (policy.hideSocialLogin) {
+    return [];
+  }
+  const apple = providers.filter((item) => item.authenticator === "apple");
+  if (policy.iosLoginMode && apple.length === 0) {
+    return [];
+  }
+  return [...apple, ...providers.filter((item) => item.authenticator !== "apple")];
 }
 
 export function providerConnectionLabel(providerId: string): string {

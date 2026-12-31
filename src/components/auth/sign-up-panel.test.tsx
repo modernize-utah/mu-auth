@@ -6,15 +6,17 @@ import userEvent from "@testing-library/user-event";
 import { SignUpPanel } from "@/components/auth/sign-up-panel";
 import { authClient } from "@/lib/auth-client";
 
+jest.mock("@/components/auth/qr-code", () => ({ QrCode: () => null }));
+
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 
 jest.mock("../../lib/auth-client", () => ({
   authClient: {
-    signIn: { social: jest.fn(), emailOtp: jest.fn() },
+    signIn: { social: jest.fn() },
     signUp: { email: jest.fn() },
-    emailOtp: { sendVerificationOtp: jest.fn() },
+    $fetch: jest.fn(),
     passkey: { addPasskey: jest.fn() },
     twoFactor: { enable: jest.fn(), verifyTotp: jest.fn() },
   },
@@ -26,7 +28,29 @@ function renderPanel() {
   );
 }
 
+const post = authClient.$fetch as jest.Mock;
+
+async function fill(method: string, submit: string, password = false) {
+  renderPanel();
+  await userEvent.click(screen.getByRole("button", { name: method }));
+  await userEvent.type(screen.getByLabelText("Name"), "Ada Lovelace");
+  await userEvent.type(screen.getByLabelText("Email address"), "ada@example.com");
+  if (password) await userEvent.type(screen.getByLabelText("Password"), "a-long-password");
+  await userEvent.click(screen.getByRole("button", { name: submit }));
+}
+
+async function confirm() {
+  await userEvent.type(await screen.findByLabelText("Code"), "123456");
+  await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+}
+
 describe("sign-up panel", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    post.mockImplementation(async (path: string) => ({ data: path.endsWith("start") ? { match: null, cooldown: 30 } : { status: "verified" }, error: null }));
+    for (const fn of [authClient.signUp.email, authClient.passkey.addPasskey, authClient.twoFactor.verifyTotp]) (fn as jest.Mock).mockResolvedValue({ data: {}, error: null });
+  });
+
   it("creates an account with a name, email, and password", async () => {
     renderPanel();
 
@@ -47,33 +71,36 @@ describe("sign-up panel", () => {
   });
 
   it("creates an account from an emailed code", async () => {
-    jest.mocked(authClient.emailOtp.sendVerificationOtp).mockResolvedValue({ data: { success: true }, error: null });
-    jest.mocked(authClient.signIn.emailOtp).mockResolvedValue({ data: { token: "session", user: { id: "user" } }, error: null });
-    renderPanel();
+    await fill("Email me a code", "Email me a code");
+    expect(post).toHaveBeenCalledWith("/email-challenge/start", { method: "POST", body: { email: "ada@example.com", purpose: "sign-in", name: "Ada Lovelace", clientId: null } });
+    expect(await screen.findByRole("heading", { name: "Enter your code" })).toBeVisible();
+    await confirm();
+    expect(post).toHaveBeenCalledWith("/email-challenge/verify", { method: "POST", body: { purpose: "sign-in", code: "123456" } });
+  });
 
-    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+  it("verifies the email before creating a password account", async () => {
+    await fill("Use email and password", "Create account", true);
+    expect(authClient.signUp.email).not.toHaveBeenCalled();
+    await confirm();
+    expect(authClient.signUp.email).toHaveBeenCalledWith(expect.objectContaining({ email: "ada@example.com" }));
+  });
 
-    expect(screen.queryByLabelText("Code")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
-    expect(screen.getByText(/We'll email you a code/)).toBeVisible();
+  it("creates a passkey after verifying the email", async () => {
+    await fill("Use this device", "Continue");
+    await confirm();
+    await userEvent.click(await screen.findByRole("button", { name: "Create passkey" }));
+    expect(authClient.passkey.addPasskey).toHaveBeenCalledWith(expect.objectContaining({ createSession: true }));
+  });
 
-    await userEvent.type(screen.getByLabelText("Name"), "Ada Lovelace");
-    await userEvent.type(screen.getByLabelText("Email address"), "ada@example.com");
-    await userEvent.click(screen.getByRole("button", { name: "Email me a code" }));
-
-    expect(authClient.emailOtp.sendVerificationOtp).toHaveBeenCalledWith({ email: "ada@example.com", type: "sign-in" });
-    expect(await screen.findByRole("status")).toHaveTextContent("Enter the code from your email.");
-    expect(screen.getByRole("heading", { name: "Enter your code" })).toBeVisible();
-    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
-
-    await userEvent.type(screen.getByLabelText("Code"), "123456");
+  it("enrolls a second step and turns off methods that skip it", async () => {
+    (authClient.twoFactor.enable as jest.Mock).mockResolvedValue({ data: { totpURI: "otpauth://totp/x?secret=ABC", backupCodes: ["one"] }, error: null });
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}) }) as unknown as typeof fetch;
+    await fill("Use a password and a second step", "Create account", true);
+    await confirm();
+    expect(await screen.findByRole("link", { name: "Open authenticator app" })).toHaveAttribute("href", "otpauth://totp/x?secret=ABC");
+    await userEvent.type(screen.getByLabelText("Authenticator code"), "654321");
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-
-    expect(authClient.signIn.emailOtp).toHaveBeenCalledWith({
-      email: "ada@example.com",
-      otp: "123456",
-      name: "Ada Lovelace",
-    });
+    expect(global.fetch).toHaveBeenCalledWith("/api/bff/profile/factors", expect.objectContaining({ body: JSON.stringify({ singleFactors: ["email-password"], secondFactor: "authenticator" }) }));
   });
 
   it("offers a device passkey without a password", async () => {

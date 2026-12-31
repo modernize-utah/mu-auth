@@ -18,9 +18,9 @@ export function SignInSection() {
       </p>
       <p>A person turns these methods on from their profile. Any method that is on can sign them in by itself:</p>
       <ul>
-        <li>Email and password. A password is 12 to 128 characters.</li>
-        <li>Email code</li>
         <li>Passkey on this device, or a security key</li>
+        <li>Email and password. A password is 12 to 128 characters and can be reset with an email code.</li>
+        <li>Email code or link</li>
         <li>Email and a code from an authenticator app</li>
         <li>Google, Facebook, Instagram, X, Apple, LinkedIn, and GitHub</li>
       </ul>
@@ -28,6 +28,7 @@ export function SignInSection() {
         They can also require a second step after the password. That step is an authenticator code, an email
         code, or a passkey. The other methods still sign them in on their own.
       </p>
+      <p>New accounts verify their email with a code first.</p>
       <p>A social button appears when this portal has credentials for that provider.</p>
       <p>
         When an application sends you here, confirm <strong>Continue</strong>. That confirmation applies to
@@ -171,14 +172,18 @@ window.location.assign(url);`}</CodeBlock>
         A person who still needs to sign in is taken to the sign-in page and brought back to this request. The
         confirmation screen shows the signed-in email, and that person can sign out or use a different account
         before they continue. After they choose <strong>Continue</strong>, the browser returns to the callback
-        with <code>code</code> and <code>state</code>. The code starts with <code>mucode_</code>, works once,
+        with <code>code</code>, <code>state</code>, and <code>iss</code>. The code starts with <code>mucode_</code>, works once,
         and expires 60 seconds after it is issued.
       </p>
       <p>
-        If the application refuses that email, the callback receives{" "}
+        If the person cancels or the application refuses that email, the callback receives{" "}
         <code>error=access_denied</code>, <code>error_description</code>, and the original <code>state</code>.
         An unknown client or a callback that is not registered stays on the portal, so the application can trust
         a redirect only when <code>redirect_uri</code> was saved in advance.
+      </p>
+      <p>
+        <Link href="/documentation/mobile">Mobile apps</Link> describes the optional <code>prompt</code>,{" "}
+        <code>max_age</code>, <code>login_hint</code>, <code>acr_values</code>, and <code>platform</code> parameters.
       </p>
     </>
   );
@@ -358,10 +363,10 @@ export function ExchangeSection() {
   "scope": "openid profile email"
 }`}</CodeBlock>
       <p>
-        The access token and ID token are HS256 JWTs. The access token stays valid while the application
+        For web and backend clients, the access token and ID token are HS256 JWTs. The access token stays valid while the application
         session is active, and <code>expires_in</code> is the remaining session lifetime in seconds. The ID
-        token expires after 15 minutes. This portal does not publish a public signing key. Read the person
-        from the userinfo endpoint with the access token.
+        token expires after 15 minutes. Read the person from the userinfo endpoint with the access token.{" "}
+        <Link href="/documentation/mobile">Mobile clients</Link> receive RS256 ID tokens and 15-minute access tokens.
       </p>
     </>
   );
@@ -378,9 +383,13 @@ export function ProfileSection() {
       <CodeBlock label="Profile response">{`{
   "sub": "user id",
   "email": "person@example.org",
+  "email_verified": true,
   "name": "Person Name",
   "account_id": "application id",
-  "authenticator": "email-password"
+  "authenticator": "email-password",
+  "amr": ["pwd"],
+  "auth_time": 1798675200,
+  "child_account": false
 }`}</CodeBlock>
       <p>
         <code>authenticator</code> is the method used for that application session, such as{" "}
@@ -389,7 +398,7 @@ export function ProfileSection() {
         <code>invalid_token</code>. An access token remains valid for userinfo and for{" "}
         <code>/api/auth/create-child</code>, <code>/api/auth/check-password</code>,{" "}
         <code>/api/auth/change-password</code>, <code>/api/auth/set-password</code>,{" "}
-        <code>/api/auth/create-pincode</code>,{" "}
+        <code>/api/auth/update-username</code>, <code>/api/auth/create-pincode</code>,{" "}
         <code>/api/auth/authenticate-pincode</code>, <code>/api/auth/update-pincode</code>, and{" "}
         <code>/api/auth/pincode-status</code> while that session is active.
       </p>
@@ -433,7 +442,7 @@ export function DiscoverySection() {
       <p>
         <code>GET /.well-known/openid-configuration</code> and{" "}
         <code>GET /.well-known/oauth-authorization-server</code> publish the same metadata: the issuer, the
-        authorize, token, userinfo, and revocation endpoints, and the supported response type, grants, PKCE
+        authorize, token, userinfo, revocation, logout, and signing key endpoints, and the supported response type, grants, PKCE
         method, scopes, and client authentication methods. The response may be cached for five minutes.
       </p>
       <p>
@@ -461,7 +470,7 @@ export function LimitsSection() {
           </tr>
           <tr>
             <th scope="row">Access token</th>
-            <td>Until the application session ends</td>
+            <td>Until the application session ends, or 15 minutes for mobile clients</td>
           </tr>
           <tr>
             <th scope="row">ID token</th>
@@ -473,7 +482,7 @@ export function LimitsSection() {
           </tr>
           <tr>
             <th scope="row">Application session</th>
-            <td>30 days, separate for each application</td>
+            <td>30 days, separate for each application. Mobile sessions extend on use, up to 90 days.</td>
           </tr>
         </tbody>
       </DocTable>

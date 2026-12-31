@@ -68,3 +68,10 @@ test("documentation explains how to use the portal", async ({ page }) => {
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
 });
+
+test("documentation covers mobile apps", async ({ page }) => {
+  await page.goto("/documentation/mobile");
+  await expect(page.getByRole("heading", { name: "App Review checklist" })).toBeVisible();
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+});

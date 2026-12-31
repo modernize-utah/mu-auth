@@ -69,3 +69,43 @@ export type ProfileResponse = {
 };
 
 export type FactorsResponse = { factors: AuthFactorSettings; capabilities: FactorCapabilities };
+
+export type MobileSettings = {
+  mobileClientId: string | null;
+  callbacks: string[];
+  accountScope: boolean;
+  iosLoginMode: boolean;
+  hideSocialLogin: boolean;
+  webhookUrl: string | null;
+  /** Present only in the response that created it. */
+  webhookSecret?: string;
+};
+
+export type MobileSettingsUpdate = Omit<MobileSettings, "mobileClientId" | "webhookSecret"> & {
+  enabled: boolean;
+  rotateWebhookSecret?: boolean;
+};
+
+export type NamedItem = { id: string; name: string };
+
+export type AccountOverview = {
+  email: string;
+  name: string;
+  needsVerification: boolean;
+  relayDisabled: boolean;
+  isChild: boolean;
+  restrictedChild: boolean;
+  recentSignIn: boolean;
+  hasPassword: boolean;
+  providers: Array<{ id: string; providerId: string; label: string }>;
+  availableProviders: Array<{ provider: string; label: string }>;
+  apps: NamedItem[];
+  children: NamedItem[];
+  ownedApps: NamedItem[];
+};
+
+export type AccountAction =
+  | { action: "disconnect-provider"; id: string }
+  | { action: "disconnect-app"; id: string }
+  | { action: "set-password"; password: string; currentPassword?: string }
+  | { action: "delete-account"; confirm: string; childId?: string };

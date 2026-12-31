@@ -10,4 +10,5 @@ export const TENANT_TABLES = [
   "portal_sessions",
   "oauth_codes",
   "oauth_refresh_tokens",
+  "account_grants",
 ] as const;

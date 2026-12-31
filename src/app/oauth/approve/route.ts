@@ -1,55 +1,23 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { getAuth } from "@/server/auth/auth";
-import { isAuthenticator } from "@/lib/auth-providers";
-import { authorizationRedirect, validateAuthorizeRequest } from "@/server/oauth/oauth-rules";
-import { readSessionAuthenticator } from "@/server/auth/session-store";
+import { authPageHref } from "@/lib/auth-flow";
+import { authorizePath, readAuthorizeFields } from "@/lib/authorize-params";
+import { isAppleRelayEmail } from "@/lib/identity";
+import { validateAuthorizeRequest } from "@/server/oauth/oauth-rules";
+import { readSessionAuth } from "@/server/auth/session-store";
 import { oauthError, oauthUnavailable } from "@/server/oauth/http";
+import { reauthSatisfied, withReauthMarker } from "@/server/oauth/reauth";
 import { getOauthService } from "@/server/oauth/runtime";
 
-function signInRedirect(
-  requestUrl: string,
-  fields: {
-    responseType: string;
-    clientId: string;
-    redirectUri: string;
-    codeChallenge: string;
-    codeChallengeMethod: string;
-    state: string;
-    scope: string;
-    nonce: string;
-  },
-) {
-  const authorize = new URLSearchParams({
-    response_type: fields.responseType,
-    client_id: fields.clientId,
-    redirect_uri: fields.redirectUri,
-    code_challenge: fields.codeChallenge,
-    code_challenge_method: fields.codeChallengeMethod,
-    state: fields.state,
-    scope: fields.scope,
-  });
-  if (fields.nonce) {
-    authorize.set("nonce", fields.nonce);
-  }
-  const signIn = new URL("/sign-in", requestUrl);
-  signIn.searchParams.set("client_id", fields.clientId);
-  signIn.searchParams.set("return_to", `/oauth/authorize?${authorize.toString()}`);
-  return NextResponse.redirect(signIn, 303);
+function redirectTo(location: string) {
+  return new NextResponse(null, { status: 303, headers: { location } });
 }
 
 export async function POST(request: Request) {
   const form = await request.formData();
-  const fields = {
-    responseType: String(form.get("response_type") ?? ""),
-    clientId: String(form.get("client_id") ?? ""),
-    redirectUri: String(form.get("redirect_uri") ?? ""),
-    codeChallenge: String(form.get("code_challenge") ?? ""),
-    codeChallengeMethod: String(form.get("code_challenge_method") ?? ""),
-    state: String(form.get("state") ?? ""),
-    scope: String(form.get("scope") ?? ""),
-    nonce: String(form.get("nonce") ?? ""),
-  };
+  const read = (name: string) => String(form.get(name) ?? "");
+  const fields = readAuthorizeFields(read);
   const validated = validateAuthorizeRequest(fields);
   const service = getOauthService();
   const current = getAuth();
@@ -59,39 +27,52 @@ export async function POST(request: Request) {
   if (!validated.ok) {
     return oauthError(validated.error, validated.description);
   }
+  const authorize = validated.value;
+  const secret = process.env.BETTER_AUTH_SECRET ?? "";
+  const signIn = () =>
+    redirectTo(new URL(authPageHref("/sign-in", fields.clientId, withReauthMarker(authorizePath(fields), authorize.state, secret)), request.url).href);
+
+  if (read("decision") === "cancel") {
+    const cancelled = await service.errorRedirect(authorize, "access_denied", "The person cancelled sign-in");
+    return cancelled ? redirectTo(cancelled) : oauthError("invalid_request", "redirect_uri is not registered for this account");
+  }
   const session = await current.api.getSession({ headers: await headers() });
   if (!session) {
-    return signInRedirect(request.url, fields);
+    return signIn();
   }
-  const stored = session.session.authenticator;
-  const authenticator =
-    typeof stored === "string" && isAuthenticator(stored)
-      ? stored
-      : await readSessionAuthenticator(session.session.id, session.user.id);
-  if (!authenticator) {
-    return signInRedirect(request.url, fields);
+  const auth = await readSessionAuth(session.session.id, session.user.id);
+  if (!auth?.authenticator) {
+    return signIn();
+  }
+  const forced = authorize.prompt === "login" || authorize.maxAge === 0;
+  if (forced && !reauthSatisfied(read("reauth"), authorize.state, auth.authTime, secret)) {
+    return signIn();
   }
   const result = await service.authorize(
-    validated.value,
+    authorize,
     { id: session.user.id, email: session.user.email, name: session.user.name },
-    authenticator,
+    auth.authenticator,
     {
       ipAddress: request.headers.get("x-forwarded-for"),
       userAgent: request.headers.get("user-agent"),
+      amr: auth.amr,
+      authTime: auth.authTime,
     },
   );
   if (!result.ok) {
+    if (result.error === "login_required") {
+      return signIn();
+    }
     if (result.error === "access_denied") {
-      return NextResponse.redirect(
-        authorizationRedirect(validated.value.redirectUri, {
-          error: result.error,
-          error_description: result.description,
-          state: validated.value.state,
-        }),
-        303,
-      );
+      if (isAppleRelayEmail(session.user.email)) {
+        return redirectTo(new URL(`${authorizePath(fields)}&denied=relay`, request.url).href);
+      }
+      const denied = await service.errorRedirect(authorize, result.error, result.description);
+      if (denied) {
+        return redirectTo(denied);
+      }
     }
     return oauthError(result.error, result.description, result.status);
   }
-  return NextResponse.redirect(result.redirectTo, 303);
+  return redirectTo(result.redirectTo);
 }

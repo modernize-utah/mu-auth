@@ -107,6 +107,40 @@ describe("password check", () => {
     expect(current.saved.user_parent).toBe("hashed:new-correct-horse");
   });
 
+  it("lets a child change their own password", async () => {
+    const current = service();
+    await expect(
+      current.passwords.change("user_child", {
+        currentPassword: "child-password-1",
+        newPassword: "new-child-password",
+      }),
+    ).resolves.toEqual({ status: true, userId: "user_child" });
+    expect(current.saved.user_child).toBe("hashed:new-child-password");
+  });
+
+  it("does not let a child change a parent or stranger password", async () => {
+    await expect(
+      service().passwords.change("user_child", {
+        currentPassword: "correct-horse-battery",
+        newPassword: "new-correct-horse",
+        userId: parent.id,
+      }),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: "PASSWORD_FORBIDDEN",
+    });
+    await expect(
+      service().passwords.change("user_child", {
+        currentPassword: "correct-horse-battery",
+        newPassword: "new-correct-horse",
+        username: stranger.username ?? undefined,
+      }),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: "PASSWORD_FORBIDDEN",
+    });
+  });
+
   it("lets a parent set a child password without the current password", async () => {
     const current = service();
     await expect(

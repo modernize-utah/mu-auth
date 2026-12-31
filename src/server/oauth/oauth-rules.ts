@@ -2,7 +2,11 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 const VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 const CHALLENGE = /^[A-Za-z0-9_-]{43,128}$/;
-const SCOPES = new Set(["openid", "profile", "email"]);
+import { requestsMfa } from "@/lib/auth-strength";
+
+/** Lets a mobile client call the password, pincode, username, and child-account APIs. */
+export const ACCOUNT_SCOPE = "account";
+const SCOPES = new Set(["openid", "profile", "email", ACCOUNT_SCOPE]);
 
 export type OauthError = {
   ok: false;
@@ -19,6 +23,11 @@ export type AuthorizeRequest = {
   state: string;
   scope: string;
   nonce: string | null;
+  prompt?: "login" | "create" | null;
+  maxAge?: number | null;
+  loginHint?: string | null;
+  requireMfa?: boolean;
+  iosPlatform?: boolean;
 };
 
 export type AuthorizeInput = {
@@ -30,6 +39,11 @@ export type AuthorizeInput = {
   state?: string | null;
   scope?: string | null;
   nonce?: string | null;
+  prompt?: string | null;
+  maxAge?: string | null;
+  loginHint?: string | null;
+  acrValues?: string | null;
+  platform?: string | null;
 };
 
 function invalid(description: string, error: OauthError["error"] = "invalid_request"): OauthError {
@@ -76,9 +90,24 @@ export function validateAuthorizeRequest(input: AuthorizeInput): { ok: true; val
   if (nonce && nonce.length > 512) {
     return invalid("nonce is too long");
   }
+  const prompts = (input.prompt ?? "").split(/\s+/).filter(Boolean);
+  const prompt = prompts.includes("create") ? "create" : prompts.includes("login") ? "login" : null;
+  const rawMaxAge = input.maxAge?.trim() ?? "";
+  if (rawMaxAge && !/^\d{1,9}$/.test(rawMaxAge)) {
+    return invalid("max_age must be a number of seconds");
+  }
+  const loginHint = input.loginHint?.trim() || null;
+  if (loginHint && loginHint.length > 320) {
+    return invalid("login_hint is too long");
+  }
   return {
     ok: true,
     value: {
+      prompt,
+      maxAge: rawMaxAge ? Number(rawMaxAge) : null,
+      loginHint,
+      requireMfa: requestsMfa(input.acrValues),
+      iosPlatform: input.platform?.trim().toLowerCase() === "ios",
       responseType: "code",
       clientId: input.clientId.trim(),
       redirectUri: input.redirectUri.trim(),

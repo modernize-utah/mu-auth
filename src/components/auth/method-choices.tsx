@@ -6,6 +6,7 @@ export type MethodChoice = {
   id: string;
   title: string;
   detail: string;
+  badge?: string;
 };
 
 export function MethodChoices({
@@ -34,6 +35,7 @@ export function MethodChoices({
               {choice.title}
             </button>
             <span id={detailId} className="text-sm text-muted-foreground">
+              {choice.badge ? <span className="mr-1 font-medium text-foreground">{choice.badge}.</span> : null}
               {choice.detail}
             </span>
           </div>

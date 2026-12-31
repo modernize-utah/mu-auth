@@ -33,7 +33,7 @@ describe("passkey sign-up", () => {
       resolvePasskeyRegistration({
         context,
         sessionUser: null,
-        findUserByEmail,
+        requireProof: async () => undefined, findUserByEmail,
       }),
     ).rejects.toMatchObject({ message: PASSKEY_EMAIL_TAKEN });
     expect(findUserByEmail).toHaveBeenCalledWith("ada@example.com");
@@ -45,15 +45,16 @@ describe("passkey sign-up", () => {
     const resolved = await resolvePasskeyRegistration({
       context,
       sessionUser: null,
-      findUserByEmail,
+      requireProof: async () => undefined, findUserByEmail,
     });
+    expect(resolved.name).toBe("ada@example.com");
     const createUser = jest.fn().mockResolvedValue({ id: resolved.id });
 
     await createPasskeyRegistrationUser({
       context,
       userId: resolved.id,
       sessionUserId: null,
-      findUserByEmail,
+      requireProof: async () => undefined, findUserByEmail,
       createUser,
     });
 
@@ -61,7 +62,7 @@ describe("passkey sign-up", () => {
       id: resolved.id,
       name: "Ada Lovelace",
       email: "ada@example.com",
-      emailVerified: false,
+      emailVerified: true,
     });
   });
 
@@ -70,15 +71,16 @@ describe("passkey sign-up", () => {
     const resolved = await resolvePasskeyRegistration({
       context: null,
       sessionUser: { id: "user_1", email: "ada@example.com", name: "Ada" },
-      findUserByEmail: jest.fn(),
+      requireProof: async () => undefined, findUserByEmail: jest.fn(),
     });
 
     expect(resolved.id).toBe("user_1");
+    expect(resolved.name).toBe("ada@example.com");
     await createPasskeyRegistrationUser({
       context: null,
       userId: resolved.id,
       sessionUserId: "user_1",
-      findUserByEmail: jest.fn(),
+      requireProof: async () => undefined, findUserByEmail: jest.fn(),
       createUser,
     });
     expect(createUser).not.toHaveBeenCalled();
@@ -89,7 +91,7 @@ describe("passkey sign-up", () => {
       resolvePasskeyRegistration({
         context: null,
         sessionUser: null,
-        findUserByEmail: jest.fn(),
+        requireProof: async () => undefined, findUserByEmail: jest.fn(),
       }),
     ).rejects.toMatchObject({ message: PASSKEY_SIGN_IN_AGAIN });
   });

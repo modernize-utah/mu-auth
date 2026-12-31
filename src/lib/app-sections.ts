@@ -1,11 +1,11 @@
-export const profileSections = ["identity", "providers", "methods", "passkeys"] as const;
+export const profileSections = ["identity", "providers", "methods", "passkeys", "apps"] as const;
 export type ProfileSection = (typeof profileSections)[number];
 
 export function isProfileSection(value: string): value is ProfileSection {
   return (profileSections as readonly string[]).includes(value);
 }
 
-export const accountSections = ["application", "credentials"] as const;
+export const accountSections = ["application", "credentials", "mobile"] as const;
 export type AccountSection = (typeof accountSections)[number];
 
 export function isAccountSection(value: string): value is AccountSection {

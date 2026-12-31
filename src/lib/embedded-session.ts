@@ -92,11 +92,28 @@ export function withPartitionedAuthCookies(response: Response, baseURL: string |
   });
 }
 
+const SIGN_IN_ERRORS: Record<string, string> = {
+  access_denied: "Sign-in was cancelled. Try again or choose another way.",
+  user_cancelled_authorize: "Sign-in was cancelled. Try again or choose another way.",
+  user_cancelled_login: "Sign-in was cancelled. Try again or choose another way.",
+  account_not_linked:
+    "An account with that email already exists. Sign in the way you did before, then connect this provider from your profile.",
+  account_already_linked_to_different_user: "That provider account is already connected to another identity.",
+  email_does_not_match: "That provider uses a different email address than this account.",
+  unable_to_link_account: "That provider could not be connected. Sign in again and retry.",
+  factor_disabled: "This account does not use a provider to sign in.",
+  child_sign_in_required: "This child account uses child sign-in.",
+  email_not_found: "That provider did not share an email address. Choose another way to sign in.",
+};
+
 export function signInErrorMessage(code: string | null | undefined) {
   if (code === SESSION_NOT_SAVED) {
     return "Sign-in could not be saved in this browser. Allow cookies for this site, then try again.";
   }
-  return null;
+  if (!code) {
+    return null;
+  }
+  return SIGN_IN_ERRORS[code.toLowerCase()] ?? "That sign-in did not finish. Try again or choose another way.";
 }
 
 export function missingSessionSignInUrl(requestUrl: string, returnTo: string | null) {

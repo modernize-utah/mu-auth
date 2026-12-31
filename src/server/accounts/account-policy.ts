@@ -110,6 +110,47 @@ export function callbackAllowed(
   return hostAllowed(domains, new URL(canonical).hostname);
 }
 
+const PRIVATE_SCHEME = /^[a-z][a-z0-9+-]*(?:\.[a-z0-9][a-z0-9+-]*)+$/;
+
+/**
+ * Mobile callbacks are https links or private-use schemes named in reverse domain order (RFC 8252).
+ * Requiring a dot in the scheme also excludes http, javascript, data, file, and similar schemes.
+ */
+export function normalizeMobileCallback(value: string): string {
+  const raw = value.trim();
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new ValidationError("Mobile callback URLs must be absolute");
+  }
+  if (url.username || url.password || raw.includes("#") || /[\s\\]/.test(raw)) {
+    throw new ValidationError("Mobile callback URLs cannot include credentials, spaces, or a fragment");
+  }
+  if (url.protocol === "https:") {
+    return url.href;
+  }
+  const scheme = url.protocol.slice(0, -1);
+  if (!PRIVATE_SCHEME.test(scheme) || !raw.slice(raw.indexOf(":") + 1).startsWith("/")) {
+    throw new ValidationError("Mobile callback URLs must use https or a reverse-domain scheme such as org.example.app:/callback");
+  }
+  return url.href;
+}
+
+export function mobileCallbackAllowed(callbacks: readonly string[], domains: readonly string[], redirectUri: string): boolean {
+  let canonical: string;
+  try {
+    canonical = normalizeMobileCallback(redirectUri);
+  } catch {
+    return false;
+  }
+  if (!callbacks.includes(canonical)) {
+    return false;
+  }
+  const url = new URL(canonical);
+  return url.protocol !== "https:" || hostAllowed(domains, url.hostname);
+}
+
 export function canManageAccount(role: string | null | undefined): role is "owner" | "admin" {
   return role === "owner" || role === "admin";
 }

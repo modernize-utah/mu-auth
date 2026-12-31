@@ -1,3 +1,4 @@
+import { MobileSection } from "@/components/documentation/mobile-section";
 import type { ComponentType } from "react";
 import {
   AuthorizeSection,
@@ -16,6 +17,7 @@ const SECTION_CONTENT: Record<DocumentationSectionId, ComponentType> = {
   "sign-in": SignInSection,
   register: RegisterSection,
   authorize: AuthorizeSection,
+  mobile: MobileSection,
   embed: EmbedSection,
   exchange: ExchangeSection,
   profile: ProfileSection,

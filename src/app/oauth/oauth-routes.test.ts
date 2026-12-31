@@ -1,3 +1,5 @@
+jest.mock("@/server/privacy/task-runtime", () => ({ runPrivacyTasksSoon: jest.fn() }));
+
 import { POST as revoke } from "@/app/oauth/revoke/route";
 import { POST as token } from "@/app/oauth/token/route";
 import { GET as userinfo } from "@/app/oauth/userinfo/route";
@@ -110,7 +112,7 @@ describe("GET /oauth/userinfo", () => {
     const response = await userinfo(jsonRequest("/oauth/userinfo", "GET", undefined, { authorization: "Bearer at" }));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual(profile);
-    expect(service.userInfo).toHaveBeenCalledWith("at");
+    expect(service.userInfo).toHaveBeenCalledWith("at", { profileOnly: true });
   });
 
   it("rejects a revoked token", async () => {

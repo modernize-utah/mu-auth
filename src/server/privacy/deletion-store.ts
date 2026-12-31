@@ -1,7 +1,10 @@
 import "server-only";
 import { getPrisma } from "@/server/db/client";
 import { withScope } from "@/server/db/scoped";
-import type { DeletionPlan, DeletionStore, UserDeletionTarget } from "@/server/privacy/data-deletion";
+import { blobConfigured } from "@/server/files/blob-store";
+import type { PrivacyTask } from "@/server/privacy/privacy-tasks";
+import { appleRevocationTasks, enqueuePrivacyTasks, runPrivacyTasksSoon, webhookTasks } from "@/server/privacy/task-runtime";
+import { planDeletion, type DeletionPlan, DeletionStore, UserDeletionTarget } from "@/server/privacy/data-deletion";
 import { TenantScopeError } from "@/server/tenancy/errors";
 
 async function membershipsFor(userId: string): Promise<UserDeletionTarget["memberships"]> {
@@ -34,6 +37,14 @@ async function targetFor(userId: string, email: string): Promise<UserDeletionTar
   }
 }
 
+export async function tenantsUsedBy(userId: string): Promise<string[]> {
+  return withScope({ type: "user", userId }, async (db) => {
+    const grants = await db.accountGrant.findMany({});
+    const sessions = await db.portalSession.findMany({});
+    return [...new Set([...grants, ...sessions].map((row) => row.tenantId))];
+  });
+}
+
 export function createDeletionStore(): DeletionStore {
   const prisma = getPrisma();
   return {
@@ -58,19 +69,57 @@ export function createDeletionStore(): DeletionStore {
       return targetFor(user.id, user.email);
     },
     async deleteIdentity(plan: DeletionPlan) {
-      for (const tenantId of plan.leaveTenantIds) {
-        await withScope({ type: "tenant", tenantId }, async (db) => {
-          await db.portalSession.deleteMany({ where: { userId: plan.userId } });
-          await db.membership.deleteMany({ where: { userId: plan.userId } });
+      const children = await prisma.user.findMany({ where: { parentUserId: plan.userId }, select: { id: true, email: true } });
+      const plans = [plan];
+      for (const child of children) {
+        const target = await targetFor(child.id, child.email);
+        if (target) {
+          plans.push(planDeletion(target));
+        }
+      }
+      const removed = new Set(plans.flatMap((item) => item.deleteTenantIds));
+      const tasks: PrivacyTask[] = [];
+      const usage = new Map<string, string[]>();
+      for (const item of plans) {
+        const tenants = await tenantsUsedBy(item.userId);
+        usage.set(item.userId, tenants);
+        tasks.push(...(await appleRevocationTasks(item.userId)));
+        for (const tenantId of tenants.filter((id) => !removed.has(id))) {
+          tasks.push(...(await webhookTasks(tenantId, item.userId, "account.deleted")));
+        }
+      }
+      if (blobConfigured()) {
+        tasks.push(...[...removed].map((tenantId): PrivacyTask => ({ kind: "blob-delete", tenantId })));
+      }
+      // Queue first so a crash partway through cannot lose a revocation or notification.
+      await enqueuePrivacyTasks(tasks);
+
+      for (const item of plans) {
+        const where = { userId: item.userId };
+        for (const tenantId of new Set([...(usage.get(item.userId) ?? []), ...item.leaveTenantIds])) {
+          await withScope({ type: "tenant", tenantId }, async (db) => {
+            await db.portalSession.deleteMany({ where });
+            await db.accountGrant.deleteMany({ where });
+            await db.membership.deleteMany({ where });
+          });
+        }
+        await prisma.verification.deleteMany({
+          where: {
+            OR: [
+              { identifier: { contains: item.email } },
+              { value: { contains: item.email } },
+              { value: { contains: item.userId } },
+            ],
+          },
         });
       }
-      for (const tenantId of plan.deleteTenantIds) {
+      for (const tenantId of removed) {
         await withScope({ type: "tenant", tenantId }, async (db) => {
           await db.tenant.deleteMany({});
         });
       }
-      await prisma.verification.deleteMany({ where: { identifier: plan.email } });
       await prisma.user.deleteMany({ where: { id: plan.userId } });
+      runPrivacyTasksSoon(true);
     },
   };
 }

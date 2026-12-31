@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BackupCodesManager } from "@/components/profile/account-manager";
 import { AuthenticatorRemoval } from "@/components/profile/authenticator-removal";
 import { AuthenticatorSetup } from "@/components/profile/authenticator-setup";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -146,6 +147,11 @@ export function ProfileFactors({
               ))}
             </div>
           ) : null}
+          {current.secondFactor && current.singleFactors.includes("otp") ? (
+            <p className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+              {SINGLE_FACTOR_COPY.otp.label} is still on, so anyone with access to your email can sign in without your password or second step. Turn it off above to always require both.
+            </p>
+          ) : null}
         </fieldset>
         {draft ? (
           <AuthenticatorSetup
@@ -158,7 +164,10 @@ export function ProfileFactors({
           />
         ) : null}
         {capabilities.hasAuthenticator && !draft ? (
-          <AuthenticatorRemoval hasPassword={capabilities.hasPassword} pending={pending} onRemove={removeAuthenticator} />
+          <>
+            <AuthenticatorRemoval hasPassword={capabilities.hasPassword} pending={pending} onRemove={removeAuthenticator} />
+            <BackupCodesManager hasPassword={capabilities.hasPassword} />
+          </>
         ) : null}
       </CardContent>
     </Card>

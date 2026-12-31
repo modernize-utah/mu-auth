@@ -2,7 +2,8 @@ import { initialSignInStep, signInCopy, signInMethods, signInReducer, type SignI
 
 describe("sign-in steps", () => {
   it("orders local methods and drops providers", () => {
-    expect(signInMethods(["google", "passkey", "email-password", "otp"])).toEqual(["email-password", "otp", "passkey"]);
+    expect(signInMethods(["google", "passkey", "email-password", "otp"])).toEqual(["passkey", "email-password", "otp"]);
+    expect(signInMethods(["passkey", "email-password", "otp"], "otp")).toEqual(["passkey", "otp", "email-password"]);
   });
 
   it("opens the only method directly when the person cannot switch", () => {
@@ -31,6 +32,10 @@ describe("sign-in steps", () => {
   });
 
   it("titles each step", () => {
+    expect(signInReducer({ name: "choose" }, { type: "show", step: { name: "reset-email" } })).toEqual({ name: "reset-email" });
+    expect(signInCopy({ name: "reset-email" }, "x", "y").heading).toBe("Reset your password");
+    expect(signInCopy({ name: "reset-code", email: "a", cooldown: 1, round: 1 }, "x", "y").summary).toContain("a");
+    expect(signInCopy({ name: "reset-password" }, "x", "y").heading).toBe("Choose a new password");
     expect(signInCopy({ name: "choose" }, "Clocked In", "Pick a method")).toEqual({ heading: "Sign in to Clocked In", summary: "Pick a method" });
     expect(signInCopy({ name: "backup" }, "x", "y").heading).toBe("Enter a backup code");
     expect(signInCopy({ name: "second-passkey" }, "x", "y").heading).toBe("Confirm with your passkey");

@@ -26,11 +26,11 @@ Database tests are not part of `npm test`. The repository functions need a real 
 ## Playwright
 
 ```bash
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run test:e2e
 ```
 
-`playwright.config.ts` starts `npm run dev` unless a server is already running. Projects run in Desktop Chrome and Pixel 5.
+`playwright.config.ts` starts `npm run dev` unless a server is already running. Projects run in Desktop Chrome, Pixel 5, and an iPhone 15 in WebKit for the mobile OAuth and auth page specs. Specs that create people need the local mailbox described in [authentication.md](authentication.md).
 
 Add a spec when a change alters navigation, a form, or an empty state. Assert the behavior: submit, see the new item, follow the link. A screenshot is not the assertion.
 

@@ -41,6 +41,16 @@ type Row = {
   familyId?: string;
   ipAddress?: string | null;
   userAgent?: string | null;
+  mobileClientId?: string | null;
+  mobileCallbacks?: string[];
+  mobileAccountScope?: boolean;
+  iosLoginMode?: boolean;
+  hideSocialLogin?: boolean;
+  deletionWebhookUrl?: string | null;
+  deletionWebhookSecret?: string | null;
+  amr?: string | null;
+  authTime?: Date | null;
+  rotatedAt?: Date | null;
 };
 
 export type ScopedClient = {
@@ -94,6 +104,11 @@ export type ScopedClient = {
     findFirst: (args?: object) => Promise<Row | null>;
     create: (args: { data: Record<string, unknown> }) => Promise<unknown>;
     updateMany: (args: { where?: object; data: Record<string, unknown> }) => Promise<{ count: number }>;
+  };
+  accountGrant: {
+    findMany: (args?: object) => Promise<Row[]>;
+    createMany: (args: { data: Record<string, unknown>[]; skipDuplicates?: boolean }) => Promise<unknown>;
+    deleteMany: (args: { where?: object }) => Promise<unknown>;
   };
   oauthRefreshToken: {
     findFirst: (args?: object) => Promise<Row | null>;

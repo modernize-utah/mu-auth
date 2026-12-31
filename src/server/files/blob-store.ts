@@ -1,5 +1,5 @@
 import "server-only";
-import { put } from "@vercel/blob";
+import { del, list, put } from "@vercel/blob";
 import { publicBlobPathname } from "@/lib/account-image";
 import { inspectAccountImage } from "@/server/accounts/account-image";
 import { StorageUnavailableError } from "@/server/http/errors";
@@ -24,4 +24,21 @@ export async function uploadAccountImage(accountId: string, file: File): Promise
     throw new ValidationError("Uploaded image could not be stored");
   }
   return blob.url;
+}
+
+export function blobConfigured() {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+}
+
+export async function deleteTenantBlobs(tenantId: string) {
+  const prefix = `tenants/${tenantId}/`;
+  assertTenantBlobPath(tenantId, prefix);
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix, cursor });
+    if (page.blobs.length > 0) {
+      await del(page.blobs.map((blob) => blob.url));
+    }
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
 }

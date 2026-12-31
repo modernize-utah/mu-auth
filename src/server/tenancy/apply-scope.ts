@@ -28,6 +28,7 @@ const CHILD_MODELS = new Set([
   "PortalSession",
   "OauthCode",
   "OauthRefreshToken",
+  "AccountGrant",
 ]);
 
 const PUBLIC_BRAND_SELECT = {
@@ -44,6 +45,9 @@ const PUBLIC_BRAND_SELECT = {
 
 const CLIENT_PUBLIC_SELECT = {
   ...PUBLIC_BRAND_SELECT,
+  mobileClientId: true,
+  iosLoginMode: true,
+  hideSocialLogin: true,
 } as const;
 
 function asRecord(value: unknown, label: string): Record<string, unknown> {
@@ -130,7 +134,8 @@ export function applyScope(
     const readsSession =
       model === "PortalSession" &&
       (operation === "findFirst" || operation === "findMany" || operation === "updateMany");
-    if (!readsMembership && !readsSession) {
+    const readsGrant = model === "AccountGrant" && (operation === "findFirst" || operation === "findMany");
+    if (!readsMembership && !readsSession && !readsGrant) {
       throw new TenantScopeError("User lookup can only read memberships or that user's sessions");
     }
     const where = args.where ?? {};
@@ -174,7 +179,9 @@ export function applyScope(
     }
     const scoped = {
       ...args,
-      where: { AND: [args.where ?? {}, { clientId: mode.clientId }] },
+      where: {
+        AND: [args.where ?? {}, mode.clientId.startsWith("muc_m_") ? { mobileClientId: mode.clientId } : { clientId: mode.clientId }],
+      },
     };
     if (mode.includeSecret) {
       return scoped;

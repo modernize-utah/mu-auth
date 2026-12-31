@@ -1,12 +1,15 @@
 import "server-only";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { configuredSocialProviders, MICROSOFT_TENANT_ID } from "@/lib/auth-providers";
+import { appleClientSecret, appleProfile } from "@/server/auth/apple";
 
 type SocialProviderConfig = {
   clientId: string;
   clientSecret: string;
   tenantId?: string;
   prompt?: "select_account";
+  disableIdTokenSignIn?: boolean;
+  mapProfileToUser?: typeof appleProfile;
 };
 
 export function socialProviders() {
@@ -16,6 +19,18 @@ export function socialProviders() {
       continue;
     }
     const clientId = process.env[provider.envId];
+    if (provider.provider === "apple" && clientId) {
+      providers.apple = {
+        clientId,
+        // Better Auth reads this on every exchange, so the secret renews itself.
+        get clientSecret() {
+          return appleClientSecret();
+        },
+        disableIdTokenSignIn: true,
+        mapProfileToUser: appleProfile,
+      };
+      continue;
+    }
     const clientSecret = process.env[provider.envSecret];
     if (!clientId || !clientSecret) {
       continue;

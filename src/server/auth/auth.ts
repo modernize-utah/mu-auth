@@ -4,18 +4,20 @@ import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { betterAuth } from "better-auth";
 import { APIError, getAuthoritativeSessionFromCtx } from "better-auth/api";
 import { passkey } from "@better-auth/passkey";
-import { emailOTP } from "better-auth/plugins/email-otp";
 import { jwt } from "better-auth/plugins/jwt";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { username } from "better-auth/plugins/username";
-import { trustedOAuthProviderIds } from "@/lib/auth-providers";
+import { passkeyAmr } from "@/lib/auth-strength";
+import { passkeyLabel } from "@/lib/passkey-label";
+import { APPLE_ISSUER } from "@/server/auth/apple";
+import { consumeSignUpProof, emailChallengePlugin, signUpProof } from "@/server/auth/challenge-plugin";
+import { requestAuth } from "@/server/auth/request-auth";
 import { APP_NAME } from "@/lib/brand";
 import { authCookieAttributes } from "@/lib/embedded-session";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { otpSubject, rejectUsernameAuth, tenantDatabaseHooks } from "@/server/auth/auth-hooks";
+import { rejectUsernameAuth, tenantDatabaseHooks, trustedProvidersFor, validateProviderUser } from "@/server/auth/auth-hooks";
 import { childAccountsPlugin } from "@/server/auth/child-plugin";
 import { authFactors } from "@/server/auth/factor-plugin";
-import { sendAuthEmail } from "@/server/auth/mailer";
 import {
   createPasskeyRegistrationUser,
   passkeyRelyingParty,
@@ -72,6 +74,7 @@ function buildAuth() {
       "https://mu-auth.org",
       "https://www.mu-auth.org",
       "https://mu-auth.vercel.app",
+      APPLE_ISSUER,
     ].filter((origin): origin is string => Boolean(origin)),
     secret: authSecret(),
     advanced: {
@@ -92,12 +95,16 @@ function buildAuth() {
     hooks: {
       before: rejectUsernameAuth,
     },
+    onAPIError: { errorURL: "/sign-in" },
+    user: { validateUserInfo: validateProviderUser },
     account: {
+      encryptOAuthTokens: true,
       accountLinking: {
         enabled: true,
-        trustedProviders: trustedOAuthProviderIds(),
-        // Match an existing person by the provider email even when this portal has not verified that address yet.
-        requireLocalEmailVerified: false,
+        trustedProviders: trustedProvidersFor,
+        requireLocalEmailVerified: true,
+        // validateProviderUser limits this to Apple.
+        allowDifferentEmails: true,
       },
     },
     socialProviders: socialProviders(),
@@ -108,6 +115,8 @@ function buildAuth() {
           required: false,
           input: false,
         },
+        amr: { type: "string", required: false, input: false },
+        authTime: { type: "date", required: false, input: false },
         authenticator: {
           type: "string",
           required: false,
@@ -119,19 +128,16 @@ function buildAuth() {
     databaseHooks: tenantDatabaseHooks,
     plugins: [
       username({ minUsernameLength: 3, maxUsernameLength: 30 }),
-      emailOTP({
-        storeOTP: "hashed",
-        async sendVerificationOTP({ email, otp, type }) {
-          await sendAuthEmail({
-            to: email,
-            subject: otpSubject(type),
-            text: `Your code is ${otp}. It expires in 5 minutes.`,
-          });
-        },
-      }),
+      emailChallengePlugin(),
       passkey({
         rpName: APP_NAME,
         ...passkeyRelyingParty(baseURL),
+        authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "preferred" },
+        authentication: {
+          afterVerification: async ({ verification }) => {
+            (await requestAuth.get()).session = { authenticator: "passkey", amr: passkeyAmr(verification.authenticationInfo.userVerified) };
+          },
+        },
         registration: {
           requireSession: false,
           resolveUser: ({ ctx, context }) =>
@@ -140,19 +146,27 @@ function buildAuth() {
               return resolvePasskeyRegistration({
                 context,
                 sessionUser: session?.user ?? null,
+                requireProof: (email) => signUpProof(ctx, email),
                 findUserByEmail: async (email) => (await ctx.context.internalAdapter.findUserByEmail(email))?.user ?? null,
               });
             }),
-          afterVerification: ({ ctx, user, context }) =>
+          afterVerification: ({ ctx, user, context, verification }) =>
             asPasskeyError(async () => {
               const session = await getAuthoritativeSessionFromCtx(ctx);
               await createPasskeyRegistrationUser({
                 context,
                 userId: user.id,
                 sessionUserId: session?.user?.id ?? null,
+                requireProof: (email) => consumeSignUpProof(ctx, email),
                 findUserByEmail: async (email) => (await ctx.context.internalAdapter.findUserByEmail(email))?.user ?? null,
                 createUser: (record) => ctx.context.internalAdapter.createUser(record, { method: "passkey" }),
               });
+              if (session && (await getPrisma().passkey.count({ where: { userId: session.user.id } })) === 0) {
+                await getPrisma().user.updateMany({ where: { id: session.user.id }, data: { factorPasskey: true } });
+              }
+              const info = verification.registrationInfo;
+              (await requestAuth.get()).session = { authenticator: "passkey", amr: passkeyAmr(Boolean(info?.userVerified)) };
+              return { name: passkeyLabel({ aaguid: info?.aaguid, deviceType: info?.credentialDeviceType ?? "", backedUp: info?.credentialBackedUp }) };
             }),
         },
       }),

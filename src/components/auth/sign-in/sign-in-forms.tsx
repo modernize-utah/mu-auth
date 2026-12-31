@@ -11,7 +11,7 @@ type StepFormProps = {
   onBack?: () => void;
 };
 
-function StepForm({
+export function StepForm({
   pending,
   onBack,
   canSubmit = true,
@@ -44,19 +44,28 @@ function StepForm({
   );
 }
 
-export function PasswordForm({ onSubmit, ...props }: StepFormProps & { onSubmit: (email: string, password: string) => void }) {
-  const [email, setEmail] = useState("");
+type EmailProps = { initialEmail?: string; passkeyAutofill?: boolean };
+const autoComplete = (autofill?: boolean) => (autofill ? "username webauthn" : "username");
+
+export function PasswordForm({
+  onSubmit,
+  initialEmail = "",
+  passkeyAutofill,
+  after,
+  ...props
+}: StepFormProps & EmailProps & { after?: ReactNode; onSubmit: (email: string, password: string) => void }) {
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   return (
-    <StepForm {...props} onSubmit={() => onSubmit(email, password)}>
-      <EmailField id="sign-in-email" value={email} onChange={setEmail} />
+    <StepForm {...props} after={after} onSubmit={() => onSubmit(email, password)}>
+      <EmailField id="sign-in-email" autoComplete={autoComplete(passkeyAutofill)} value={email} onChange={setEmail} />
       <PasswordField id="sign-in-password" value={password} onChange={setPassword} />
     </StepForm>
   );
 }
 
-export function AuthenticatorForm({ onSubmit, ...props }: StepFormProps & { onSubmit: (email: string, code: string) => void }) {
-  const [email, setEmail] = useState("");
+export function AuthenticatorForm({ onSubmit, initialEmail = "", ...props }: StepFormProps & EmailProps & { onSubmit: (email: string, code: string) => void }) {
+  const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState("");
   return (
     <StepForm {...props} canSubmit={code.trim().length > 0} onSubmit={() => onSubmit(email, code.trim())}>
@@ -66,11 +75,17 @@ export function AuthenticatorForm({ onSubmit, ...props }: StepFormProps & { onSu
   );
 }
 
-export function OtpEmailForm({ onSubmit, ...props }: StepFormProps & { onSubmit: (email: string) => void }) {
-  const [email, setEmail] = useState("");
+export function OtpEmailForm({
+  onSubmit,
+  initialEmail = "",
+  passkeyAutofill,
+  submitLabel = "Email me a code",
+  ...props
+}: StepFormProps & EmailProps & { submitLabel?: string; onSubmit: (email: string) => void }) {
+  const [email, setEmail] = useState(initialEmail);
   return (
-    <StepForm {...props} submitLabel="Email me a code" onSubmit={() => onSubmit(email)}>
-      <EmailField id="otp-email" value={email} onChange={setEmail} />
+    <StepForm {...props} submitLabel={submitLabel} onSubmit={() => onSubmit(email)}>
+      <EmailField id="otp-email" autoComplete={autoComplete(passkeyAutofill)} value={email} onChange={setEmail} />
     </StepForm>
   );
 }

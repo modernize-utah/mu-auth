@@ -1,6 +1,9 @@
 import { headers } from "next/headers";
 import { getAuth } from "@/server/auth/auth";
+import { readIdentity, readSessionAuth } from "@/server/auth/session-store";
 import { hasDatabase } from "@/server/db/client";
+import { HttpError } from "@/server/http/errors";
+import { assertMayDeleteSelf } from "@/server/profile/account-overview";
 import { requestDataDeletion } from "@/server/privacy/data-deletion";
 import { createDeletionStore } from "@/server/privacy/deletion-store";
 
@@ -35,6 +38,17 @@ export async function POST(request: Request) {
     const current = getAuth();
     const session = current ? await current.api.getSession({ headers: await headers() }) : null;
     sessionUserId = session?.user.id ?? null;
+    if (session && sameOrigin(request)) {
+      const [person, auth] = await Promise.all([readIdentity(session.user.id), readSessionAuth(session.session.id, session.user.id)]);
+      try {
+        assertMayDeleteSelf(person ?? { parentUserId: null }, auth?.authTime);
+      } catch (error) {
+        if (!(error instanceof HttpError)) throw error;
+        return redirect
+          ? Response.redirect(new URL("/account/delete", request.url), 303)
+          : Response.json({ error: error.code }, { status: error.status });
+      }
+    }
   }
 
   const result = await requestDataDeletion(

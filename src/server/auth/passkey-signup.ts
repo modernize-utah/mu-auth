@@ -51,9 +51,12 @@ export function passkeyRelyingParty(baseURL: string | undefined): { rpID: string
   return { rpID: url.hostname, origin: url.origin };
 }
 
+type RequireProof = (email: string) => Promise<unknown>;
+
 async function parseNewPasskeyUser(
   context: string | null | undefined,
   findUserByEmail: FindUserByEmail,
+  requireProof: RequireProof,
 ): Promise<PasskeySignUpDetails> {
   if (!context?.trim()) {
     throw new Error(PASSKEY_SIGN_IN_AGAIN);
@@ -62,6 +65,7 @@ async function parseNewPasskeyUser(
   if (!parsed.ok) {
     throw new Error(parsed.message);
   }
+  await requireProof(parsed.details.email);
   if (await findUserByEmail(parsed.details.email)) {
     throw new Error(PASSKEY_EMAIL_TAKEN);
   }
@@ -72,13 +76,14 @@ export async function resolvePasskeyRegistration(input: {
   context: string | null | undefined;
   sessionUser: SessionUser | null;
   findUserByEmail: FindUserByEmail;
+  requireProof: RequireProof;
 }): Promise<{ id: string; name: string; displayName: string }> {
   if (input.sessionUser?.id) {
     const name = input.sessionUser.email || input.sessionUser.name || input.sessionUser.id;
     return { id: input.sessionUser.id, name, displayName: name };
   }
-  const details = await parseNewPasskeyUser(input.context, input.findUserByEmail);
-  return { id: randomBytes(24).toString("base64url"), name: details.name, displayName: details.email };
+  const details = await parseNewPasskeyUser(input.context, input.findUserByEmail, input.requireProof);
+  return { id: randomBytes(24).toString("base64url"), name: details.email, displayName: details.name };
 }
 
 export async function createPasskeyRegistrationUser(input: {
@@ -86,11 +91,12 @@ export async function createPasskeyRegistrationUser(input: {
   userId: string;
   sessionUserId: string | null;
   findUserByEmail: FindUserByEmail;
+  requireProof: RequireProof;
   createUser: (user: { id: string; name: string; email: string; emailVerified: boolean }) => Promise<unknown>;
 }): Promise<void> {
   if (input.sessionUserId) {
     return;
   }
-  const details = await parseNewPasskeyUser(input.context, input.findUserByEmail);
-  await input.createUser({ id: input.userId, name: details.name, email: details.email, emailVerified: false });
+  const details = await parseNewPasskeyUser(input.context, input.findUserByEmail, input.requireProof);
+  await input.createUser({ id: input.userId, name: details.name, email: details.email, emailVerified: true });
 }

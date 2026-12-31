@@ -3,10 +3,10 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FinishIdentityPanel } from "@/components/auth/finish-identity-panel";
 import { getAuth } from "@/server/auth/auth";
-import { identityNeedsDetails } from "@/lib/identity";
+import { needsName } from "@/server/auth/post-sign-in";
 import { AUTHENTICATOR_LABELS, isAuthenticator } from "@/lib/auth-providers";
 import { safeInternalPath } from "@/lib/return-to";
-import { readIdentity } from "@/server/auth/session-store";
+import { readIdentity, readSessionAuth } from "@/server/auth/session-store";
 
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -20,7 +20,6 @@ async function FinishIdentityGate({
   const params = await searchParams;
   const returnTo = safeInternalPath(first(params.return_to));
   const destination = returnTo ?? "/app";
-  const authenticator = first(params.authenticator);
   const current = getAuth();
   if (!current) {
     redirect("/sign-in");
@@ -30,7 +29,9 @@ async function FinishIdentityGate({
     redirect(returnTo ? `/sign-in?return_to=${encodeURIComponent(returnTo)}` : "/sign-in");
   }
   const person = await readIdentity(session.user.id);
-  if (!person || !identityNeedsDetails(person)) {
+  const auth = await readSessionAuth(session.session.id, session.user.id);
+  const authenticator = auth?.authenticator;
+  if (!person || !needsName(person, auth)) {
     redirect(destination);
   }
   const providerLabel = authenticator && isAuthenticator(authenticator) ? AUTHENTICATOR_LABELS[authenticator] : null;

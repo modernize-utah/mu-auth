@@ -34,7 +34,7 @@ export function EmailField({ label = "Email address", ...props }: ValueProps) {
     <AuthInput
       label={label}
       type="email"
-      autoComplete="email"
+      autoComplete="username"
       autoCapitalize="none"
       spellCheck={false}
       placeholder="Enter your email address"
@@ -44,8 +44,14 @@ export function EmailField({ label = "Email address", ...props }: ValueProps) {
   );
 }
 
+const PASSWORD_RULES = { passwordrules: "minlength: 12; maxlength: 128;" } as object;
+
 export function PasswordField({ label = "Password", ...props }: ValueProps) {
   return <AuthInput label={label} type="password" autoComplete="current-password" required maxLength={128} {...props} />;
+}
+
+export function NewPasswordField({ label = "Password", ...props }: ValueProps) {
+  return <PasswordField label={label} autoComplete="new-password" minLength={12} hint="12 to 128 characters." {...PASSWORD_RULES} {...props} />;
 }
 
 export function CodeField({ label = "Code", ...props }: ValueProps) {

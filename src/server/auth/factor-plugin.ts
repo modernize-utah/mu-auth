@@ -1,13 +1,14 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { createOTP } from "@better-auth/utils/otp";
-import { base32 } from "@better-auth/utils/base32";
 import { metric } from "@vercel/functions";
 import { APIError, createAuthEndpoint, createAuthMiddleware } from "better-auth/api";
 import { deleteSessionCookie, expireCookie, setSessionCookie } from "better-auth/cookies";
-import { symmetricDecrypt } from "better-auth/crypto";
 import * as z from "zod";
 import { disabledFactorMessage, passkeySignInAllowed, passwordSecondStep, settingsFromFlags } from "@/lib/auth-factors";
-import { emailCodeSignInAllowed } from "@/server/auth/child-accounts";
+import { secondFactorAmr } from "@/lib/auth-strength";
+import { guardedAttempt } from "@/server/auth/attempts";
+import { attemptStore } from "@/server/auth/challenge-store";
+import { totpMatches } from "@/server/auth/identity-store";
+import { asAuthError } from "@/server/auth/request-auth";
 import { sendAuthEmail } from "@/server/auth/mailer";
 import { findFactorFlagsByEmail, readFactorSettings, reconcileFactorSettings } from "@/server/auth/factor-store";
 import { getPrisma } from "@/server/db/client";
@@ -20,7 +21,6 @@ const CAPABILITY_PATHS = new Set([
   "/passkey/delete-passkey",
   "/two-factor/disable",
   "/two-factor/verify-totp",
-  "/unlink-account",
 ]);
 
 type PendingSecondFactor = {
@@ -57,22 +57,14 @@ function parsePending(value: string): PendingSecondFactor | null {
   }
 }
 
-async function totpMatches(key: Parameters<typeof symmetricDecrypt>[0]["key"], stored: string, code: string) {
-  let secret: string | Uint8Array = await symmetricDecrypt({ key, data: stored });
-  if (secret.startsWith("base32:")) {
-    secret = base32.decode(secret.slice("base32:".length).toUpperCase());
-  }
-  return createOTP(secret, { digits: 6, period: 30 }).verify(code);
-}
-
 type FactorHookContext = {
   path?: string;
   body?: unknown;
   context: {
     secret: string;
-    secretConfig: Parameters<typeof symmetricDecrypt>[0]["key"];
+    secretConfig: Parameters<typeof totpMatches>[0];
     session?: { user: { id: string } } | null;
-    newSession: { user: { id: string; email: string }; session: { token: string } } | null;
+    newSession: { user: { id: string; email: string }; session: { id: string; token: string } } | null;
     setNewSession?: (session: null) => void;
     createAuthCookie: (name: string, override?: { maxAge?: number }) => { name: string; attributes: Parameters<FactorHookContext["setSignedCookie"]>[3] };
     internalAdapter: {
@@ -178,9 +170,11 @@ export function authFactors() {
               })
             : null;
           const accepted =
-            factors?.singleFactors.includes("email-authenticator") &&
-            secret &&
-            (await totpMatches(hookCtx.context.secretConfig, secret.secret, ctx.body.code));
+            found && factors?.singleFactors.includes("email-authenticator") && secret
+              ? await asAuthError(() =>
+                  guardedAttempt(attemptStore, `authenticator:${found.id}`, () => totpMatches(hookCtx.context.secretConfig, secret.secret, ctx.body.code)),
+                )
+              : false;
           metric("auth_email_authenticator_sign_in", 1, { outcome: accepted ? "accepted" : "rejected" });
           if (!found || !accepted) {
             throw APIError.from("UNAUTHORIZED", { message: REJECTED, code: "EMAIL_AUTHENTICATOR_REJECTED" });
@@ -226,7 +220,7 @@ export function authFactors() {
         {
           matcher(ctx: { path?: string }) {
             const path = ctx.path ?? "";
-            return path === "/sign-in/email" || path === "/sign-in/email-otp" || path === "/email-otp/send-verification-otp";
+            return path === "/sign-in/email";
           },
           handler: createAuthMiddleware(async (ctx) => {
             const body = ctx.body && typeof ctx.body === "object" ? (ctx.body as { email?: unknown; type?: unknown }) : null;
@@ -239,10 +233,6 @@ export function authFactors() {
               return;
             }
             const path = ctx.path ?? "";
-            const otpPath = path === "/sign-in/email-otp" || (path === "/email-otp/send-verification-otp" && body?.type === "sign-in");
-            if (otpPath && emailCodeSignInAllowed(found)) {
-              return;
-            }
             const message = disabledFactorMessage(path, body, settingsFromFlags(found));
             if (message) {
               throw APIError.from("FORBIDDEN", { message, code: "FACTOR_DISABLED" });
@@ -288,6 +278,10 @@ export function authFactors() {
               if (pendingPasskey && pending) {
                 await hookCtx.context.internalAdapter.consumeVerificationValue(pending.identifier);
                 expireCookie(hookCtx as never, challengeCookie(hookCtx) as never);
+                await getPrisma().session.updateMany({
+                  where: { id: created.session.id },
+                  data: { authenticator: "email-password", amr: secondFactorAmr("passkey").join(" ") },
+                });
               }
               return;
             }

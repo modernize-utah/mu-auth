@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { EmailField, NameField, PasswordField } from "@/components/auth/auth-fields";
+import { EmailField, NameField, NewPasswordField } from "@/components/auth/auth-fields";
 import { AuthenticatorEnrollment } from "@/components/auth/authenticator-enrollment";
 import { AuthCard, AuthCrossLink, AuthNotices, AuthPolicies, AuthScreen, OrDivider, authSubmitClass } from "@/components/auth/auth-screen";
+import { CancelSignIn } from "@/components/auth/authorize-form";
+import { EmailCodeStep, OwnershipStep } from "@/components/auth/email-challenge";
 import { ChooseAnotherWay, MethodChoices } from "@/components/auth/method-choices";
-import { CodeForm } from "@/components/auth/sign-in/sign-in-forms";
+import { PasskeyStep } from "@/components/auth/sign-in/sign-in-forms";
 import { SocialButtons, type SocialChoice } from "@/components/auth/social-buttons";
 import { NAVIGATING, useAuthAction } from "@/components/auth/use-auth-action";
 import { SetupRequired } from "@/components/setup-required";
@@ -14,7 +16,9 @@ import { saveFactors } from "@/hooks/use-profile";
 import { authClient } from "@/lib/auth-client";
 import { SIGN_UP_METHOD_COPY, type SignUpMethod } from "@/lib/auth-factors";
 import { authPageHref, continuePath, unwrap } from "@/lib/auth-flow";
+import type { Authenticator } from "@/lib/auth-providers";
 import { APP_NAME } from "@/lib/brand";
+import { startChallenge, verifyChallenge, type ChallengeResult, type OwnershipProof, type StartedChallenge } from "@/lib/email-challenge-client";
 import { passkeySignUpContext } from "@/lib/passkey-signup";
 import { readAuthenticatorEnrollment } from "@/lib/two-factor";
 
@@ -22,13 +26,7 @@ type Enrollment = { totpURI: string; backupCodes: string[] };
 
 const SIGN_UP_METHODS = Object.keys(SIGN_UP_METHOD_COPY) as SignUpMethod[];
 const CREATE_FAILED = "Could not create the account.";
-
-function submitLabel(method: SignUpMethod) {
-  if (method === "code") {
-    return "Email me a code";
-  }
-  return method === "password" || method === "authenticator" ? "Create account" : "Continue";
-}
+const usesPassword = (method: SignUpMethod | null) => method === "password" || method === "password-mfa" || method === "authenticator";
 
 export function SignUpPanel({
   configured,
@@ -36,95 +34,121 @@ export function SignUpPanel({
   returnTo,
   clientId,
   social,
+  initialError = null,
+  loginHint = "",
 }: {
   configured: boolean;
   title: string;
   returnTo: string | null;
   clientId: string | null;
   social: SocialChoice[];
+  initialError?: string | null;
+  loginHint?: string;
 }) {
   const [method, setMethod] = useState<SignUpMethod | null>(null);
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(loginHint);
   const [password, setPassword] = useState("");
-  const [codeSent, setCodeSent] = useState(false);
+  const [sent, setSent] = useState<(StartedChallenge & { round: number }) | null>(null);
+  const [verified, setVerified] = useState(false);
+  const [proof, setProof] = useState<OwnershipProof | null>(null);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
-  const { pending, error, message, setMessage, run, navigate, reset } = useAuthAction(CREATE_FAILED);
+  const { pending, error, message, setError, run, navigate, reset } = useAuthAction(CREATE_FAILED, initialError);
 
   if (!configured) {
     return <SetupRequired title="Sign-up needs a database" />;
   }
 
+  const go = (authenticator: Authenticator) => navigate(continuePath(authenticator, returnTo));
+  const purpose = method === "code" ? "sign-in" : "sign-up";
+
   function choose(next: SignUpMethod | null) {
     reset();
     setMethod(next);
-    setCodeSent(false);
+    setSent(null);
+    setVerified(false);
+    setProof(null);
     setEnrollment(null);
   }
 
-  const createWithPassword = (withAuthenticator: boolean) =>
-    run(async () => {
-      unwrap(
-        await authClient.signUp.email({ name, email, password, callbackURL: continuePath("email-password", returnTo) }),
-        CREATE_FAILED,
-      );
-      if (!withAuthenticator) {
-        return navigate(continuePath("email-password", returnTo));
-      }
-      const next = readAuthenticatorEnrollment(
-        unwrap(await authClient.twoFactor.enable({ password, issuer: APP_NAME }), "Could not start the authenticator app."),
-      );
-      if (!next) {
-        throw new Error("Could not start the authenticator app.");
-      }
-      setEnrollment(next);
-    });
+  async function createWithPassword() {
+    unwrap(await authClient.signUp.email({ name, email, password, callbackURL: continuePath("email-password", returnTo) }), CREATE_FAILED);
+    if (method === "password") {
+      return go("email-password");
+    }
+    const next = readAuthenticatorEnrollment(
+      unwrap(await authClient.twoFactor.enable({ password, issuer: APP_NAME }), "Could not start the authenticator app."),
+    );
+    if (!next) {
+      throw new Error("Could not start the authenticator app.");
+    }
+    setEnrollment(next);
+  }
 
-  const createWithPasskey = (attachment: "platform" | "cross-platform") =>
+  const createWithPasskey = () =>
     run(async () => {
       unwrap(
         await authClient.passkey.addPasskey({
-          name: attachment === "platform" ? "This device" : "Security key",
-          authenticatorAttachment: attachment,
+          authenticatorAttachment: method === "device" ? "platform" : "cross-platform",
           context: passkeySignUpContext(name, email),
           createSession: true,
         }),
         "Could not create the passkey.",
       );
-      return navigate(continuePath("passkey", returnTo));
+      return go("passkey");
     });
 
   const sendCode = () =>
     run(async () => {
-      unwrap(await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" }), "Could not send the code.");
-      setCodeSent(true);
-      setMessage("Enter the code from your email. Local log delivery prints it in the server console.");
+      const started = await startChallenge({ email, purpose, name, clientId });
+      setSent({ ...started, round: (sent?.round ?? 0) + 1 });
     });
 
-  function submitDetails() {
-    if (method === "password" || method === "authenticator") {
-      void createWithPassword(method === "authenticator");
-    } else if (method === "device" || method === "key") {
-      void createWithPasskey(method === "device" ? "platform" : "cross-platform");
-    } else {
-      void sendCode();
+  function settle(result: ChallengeResult) {
+    if (result.status === "proof-required") {
+      setProof(result);
+      return;
     }
+    return go("otp");
   }
+
+  const confirm = (code: string) =>
+    run(async () => {
+      const result = await verifyChallenge(purpose, code);
+      if (purpose === "sign-in") {
+        return settle(result);
+      }
+      if (usesPassword(method)) {
+        try {
+          return await createWithPassword();
+        } catch (caught) {
+          setSent(null);
+          throw caught;
+        }
+      }
+      setVerified(true);
+    });
 
   const heading = enrollment
     ? "Set up your authenticator app"
-    : codeSent
-      ? "Enter your code"
-      : method
-        ? SIGN_UP_METHOD_COPY[method].title
-        : "Create your account";
+    : proof
+      ? "Confirm this account"
+      : sent && !verified
+        ? "Enter your code"
+        : method
+          ? SIGN_UP_METHOD_COPY[method].title
+          : "Create your account";
   const summary = enrollment
     ? "Your account is created. Finish this step to sign in."
-    : codeSent
-      ? `We sent a code to ${email}.`
-      : method
-        ? SIGN_UP_METHOD_COPY[method].step
-        : `Choose one way to create your account for ${title}.`;
+    : proof
+      ? "One more check keeps this account safe."
+      : verified
+        ? "Your email is verified. Create your passkey to finish."
+        : sent
+          ? `We sent a code to ${email}.`
+          : method
+            ? SIGN_UP_METHOD_COPY[method].step
+            : `Choose one way to create your account for ${title}.`;
 
   function renderBody() {
     if (enrollment) {
@@ -138,8 +162,12 @@ export function SignUpPanel({
           onVerify={(code) =>
             run(async () => {
               unwrap(await authClient.twoFactor.verifyTotp({ code }), "That code was not accepted.");
-              await saveFactors({ singleFactors: ["email-password", "provider", "otp", "email-authenticator"], secondFactor: null });
-              return navigate(continuePath("email-password", returnTo));
+              await saveFactors(
+                method === "password-mfa"
+                  ? { singleFactors: ["email-password"], secondFactor: "authenticator" }
+                  : { singleFactors: ["email-password", "provider", "otp", "email-authenticator"], secondFactor: null },
+              );
+              return go("email-password");
             })
           }
         />
@@ -157,6 +185,7 @@ export function SignUpPanel({
                   await authClient.signIn.social({
                     provider: provider.provider,
                     callbackURL: continuePath(provider.authenticator, returnTo),
+                    errorCallbackURL: authPageHref("/sign-up", clientId, returnTo),
                   }),
                   CREATE_FAILED,
                 );
@@ -172,45 +201,46 @@ export function SignUpPanel({
         </>
       );
     }
-    if (codeSent) {
+    if (proof) {
+      return <OwnershipStep purpose="sign-in" proof={proof} pending={pending} run={run} onDone={settle} onBack={() => choose(null)} />;
+    }
+    if (verified) {
+      return <PasskeyStep pending={pending} label="Create passkey" onBack={() => choose(null)} onContinue={() => void createWithPasskey()} />;
+    }
+    if (sent) {
       return (
-        <CodeForm
+        <EmailCodeStep
+          key={sent.round}
           id="sign-up-code"
-          label="Code"
           pending={pending}
+          cooldown={sent.cooldown}
+          match={sent.match}
           onBack={() => choose(null)}
-          onSubmit={(otp) =>
-            run(async () => {
-              unwrap(await authClient.signIn.emailOtp({ email, otp, name }), CREATE_FAILED);
-              return navigate(continuePath("otp", returnTo));
-            })
-          }
+          onResend={() => void sendCode()}
+          onSubmit={(code) => void confirm(code)}
+          onApproved={(result) => void settle(result)}
+          onError={setError}
         />
       );
     }
-    const needsPassword = method === "password" || method === "authenticator";
     return (
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          submitDetails();
+          void sendCode();
         }}
       >
         <NameField id="sign-up-name" value={name} onChange={setName} />
         <EmailField id="sign-up-email" value={email} onChange={setEmail} />
-        {needsPassword ? (
-          <PasswordField
-            id="sign-up-password"
-            autoComplete="new-password"
-            minLength={12}
-            hint="12 to 128 characters."
-            value={password}
-            onChange={setPassword}
-          />
+        {usesPassword(method) ? <NewPasswordField id="sign-up-password" value={password} onChange={setPassword} /> : null}
+        {method === "password-mfa" ? (
+          <p className="text-sm text-muted-foreground">
+            Email codes and providers are turned off for this account so they cannot skip the second step.
+          </p>
         ) : null}
         <Button type="submit" disabled={pending} className={authSubmitClass}>
-          {pending ? "Please wait…" : submitLabel(method)}
+          {pending ? "Please wait…" : method === "code" ? "Email me a code" : usesPassword(method) ? "Create account" : "Continue"}
         </Button>
         <ChooseAnotherWay onClick={() => choose(null)} />
       </form>
@@ -226,6 +256,7 @@ export function SignUpPanel({
       >
         <AuthNotices error={error} message={message} />
         {renderBody()}
+        {enrollment ? null : <CancelSignIn returnTo={returnTo} />}
       </AuthCard>
       <AuthPolicies />
     </AuthScreen>

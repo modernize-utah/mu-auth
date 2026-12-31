@@ -3,27 +3,7 @@ import type { OauthAccount, OauthRepository, PortalSessionRecord, StoredCode, St
 import { createId, withScope } from "@/server/db/scoped";
 import { getPrisma } from "@/server/db/client";
 
-function asAccount(row: {
-  id: string;
-  name: string;
-  clientId?: string;
-  clientSecretHash?: string | null;
-  domains: string[];
-  callbacks: string[];
-  allowlist: string[];
-}): OauthAccount {
-  return {
-    id: row.id,
-    clientId: row.clientId ?? "",
-    clientSecretHash: row.clientSecretHash ?? null,
-    title: row.name,
-    domains: row.domains,
-    callbacks: row.callbacks,
-    allowlist: row.allowlist,
-  };
-}
-
-async function accountDetails(accountId: string, includeSecret: boolean) {
+async function accountDetails(accountId: string, clientId?: string): Promise<OauthAccount | null> {
   return withScope({ type: "tenant", tenantId: accountId }, async (db) => {
     const tenant = await db.tenant.findFirst();
     if (!tenant) {
@@ -34,32 +14,56 @@ async function accountDetails(accountId: string, includeSecret: boolean) {
       db.accountCallback.findMany(),
       db.accountAllowlist.findMany(),
     ]);
-    return asAccount({
+    const mobile = Boolean(clientId && tenant.mobileClientId === clientId);
+    return {
       id: tenant.id,
-      name: tenant.name,
-      clientId: tenant.clientId,
-      clientSecretHash: includeSecret ? tenant.clientSecretHash : null,
+      clientId: mobile ? (tenant.mobileClientId ?? "") : (tenant.clientId ?? ""),
+      clientSecretHash: mobile ? null : (tenant.clientSecretHash ?? null),
+      title: tenant.name,
       domains: domains.flatMap((row) => (row.domain ? [row.domain] : [])),
-      callbacks: callbacks.flatMap((row) => (row.url ? [row.url] : [])),
+      callbacks: mobile ? (tenant.mobileCallbacks ?? []) : callbacks.flatMap((row) => (row.url ? [row.url] : [])),
       allowlist: allowlist.flatMap((row) => (row.email ? [row.email] : [])),
-    });
+      mobile,
+      accountScope: mobile && Boolean(tenant.mobileAccountScope),
+      iosLoginMode: mobile || Boolean(tenant.iosLoginMode),
+      hideSocialLogin: Boolean(tenant.hideSocialLogin),
+    };
   });
+}
+
+export async function findOauthAccount(clientId: string): Promise<OauthAccount | null> {
+  if (!/^muc_[A-Za-z0-9_-]{16,80}$/.test(clientId)) {
+    return null;
+  }
+  const found = await withScope({ type: "client", clientId, includeSecret: false }, async (db) => db.tenant.findFirst({}));
+  if (!found?.id) {
+    return null;
+  }
+  const account = await accountDetails(found.id, clientId);
+  return account && account.clientId === clientId ? account : null;
+}
+
+function refreshData(input: StoredRefresh & { tokenHash: string }) {
+  return {
+    id: createId("refresh"),
+    tenantId: input.accountId,
+    userId: input.userId,
+    sessionId: input.sessionId,
+    authenticator: input.authenticator,
+    tokenHash: input.tokenHash,
+    familyId: input.familyId,
+    scope: input.scope,
+    nonce: input.nonce,
+    clientId: input.clientId,
+    expiresAt: input.expiresAt,
+    revokedAt: input.revokedAt,
+  };
 }
 
 export function createOauthRepository(): OauthRepository {
   return {
     async findAccountByClientId(clientId) {
-      const found = await withScope({ type: "client", clientId, includeSecret: true }, async (db) => {
-        return db.tenant.findFirst({ where: { clientId } });
-      });
-      if (!found?.id) {
-        return null;
-      }
-      const account = await accountDetails(found.id, true);
-      if (!account || account.clientId !== clientId) {
-        return null;
-      }
-      return account;
+      return findOauthAccount(clientId);
     },
 
     async createSession(input) {
@@ -73,9 +77,20 @@ export function createOauthRepository(): OauthRepository {
             expiresAt: input.expiresAt,
             ipAddress: input.ipAddress,
             userAgent: input.userAgent,
+            clientId: input.clientId ?? null,
+            amr: input.amr ?? null,
+            authTime: input.authTime ?? null,
           },
         });
+        await db.accountGrant.createMany({
+          data: [{ id: createId("grant"), tenantId: input.accountId, userId: input.userId }],
+          skipDuplicates: true,
+        });
         return {
+          clientId: session.clientId,
+          amr: session.amr,
+          authTime: session.authTime,
+          createdAt: session.createdAt,
           id: session.id,
           accountId: session.tenantId,
           userId: session.userId ?? input.userId,
@@ -99,6 +114,10 @@ export function createOauthRepository(): OauthRepository {
           authenticator: session.authenticator ?? "",
           expiresAt: session.expiresAt,
           revokedAt: session.revokedAt ?? null,
+          clientId: session.clientId,
+          amr: session.amr,
+          authTime: session.authTime,
+          createdAt: session.createdAt,
         } satisfies PortalSessionRecord;
       });
     },
@@ -126,6 +145,7 @@ export function createOauthRepository(): OauthRepository {
             codeChallenge: input.codeChallenge,
             scope: input.scope,
             nonce: input.nonce,
+            clientId: input.clientId,
             expiresAt: input.expiresAt,
           },
         });
@@ -148,7 +168,7 @@ export function createOauthRepository(): OauthRepository {
       if (!updated || updated.count !== 1) {
         return null;
       }
-      const account = await accountDetails(found.tenantId, false);
+      const clientId = found.clientId || (await accountDetails(found.tenantId))?.clientId || "";
       const stored: StoredCode = {
         accountId: found.tenantId,
         userId: found.userId ?? "",
@@ -158,7 +178,7 @@ export function createOauthRepository(): OauthRepository {
         codeChallenge: found.codeChallenge ?? "",
         scope: found.scope ?? "",
         nonce: found.nonce ?? null,
-        clientId: account?.clientId ?? "",
+        clientId,
         expiresAt: found.expiresAt,
       };
       return stored;
@@ -166,21 +186,22 @@ export function createOauthRepository(): OauthRepository {
 
     async saveRefresh(input) {
       await withScope({ type: "tenant", tenantId: input.accountId }, async (db) => {
-        await db.oauthRefreshToken.create({
-          data: {
-            id: createId("refresh"),
-            tenantId: input.accountId,
-            userId: input.userId,
-            sessionId: input.sessionId,
-            authenticator: input.authenticator,
-            tokenHash: input.tokenHash,
-            familyId: input.familyId,
-            scope: input.scope,
-            nonce: input.nonce,
-            expiresAt: input.expiresAt,
-            revokedAt: input.revokedAt,
-          },
+        await db.oauthRefreshToken.create({ data: refreshData(input) });
+      });
+    },
+
+    async rotateRefresh({ tokenHash, now, next }) {
+      return withScope({ type: "tenant", tenantId: next.accountId }, async (db) => {
+        const updated = await db.oauthRefreshToken.updateMany({
+          where: { tokenHash, revokedAt: null },
+          data: { revokedAt: now, rotatedAt: now },
         });
+        if (updated.count !== 1) {
+          return false;
+        }
+        await db.oauthRefreshToken.create({ data: refreshData(next) });
+        await db.portalSession.updateMany({ where: { id: next.sessionId }, data: { expiresAt: next.expiresAt } });
+        return true;
       });
     },
 
@@ -191,7 +212,7 @@ export function createOauthRepository(): OauthRepository {
       if (!found?.tenantId || !found.expiresAt) {
         return null;
       }
-      const account = await accountDetails(found.tenantId, false);
+      const clientId = found.clientId || (await accountDetails(found.tenantId))?.clientId || "";
       const stored: StoredRefresh = {
         accountId: found.tenantId,
         userId: found.userId ?? "",
@@ -200,9 +221,10 @@ export function createOauthRepository(): OauthRepository {
         familyId: found.familyId ?? "",
         scope: found.scope ?? "",
         nonce: found.nonce ?? null,
-        clientId: account?.clientId ?? "",
+        clientId,
         expiresAt: found.expiresAt,
         revokedAt: found.revokedAt ?? null,
+        rotatedAt: found.rotatedAt ?? null,
       };
       return stored;
     },
@@ -221,7 +243,7 @@ export function createOauthRepository(): OauthRepository {
       if (!user) {
         return null;
       }
-      return { id: user.id, email: user.email, name: user.name };
+      return { id: user.id, email: user.email, name: user.name, emailVerified: user.emailVerified, childAccount: Boolean(user.parentUserId) };
     },
   };
 }
@@ -231,7 +253,7 @@ export async function findPublicClient(clientId: string) {
     return null;
   }
   const tenant = await withScope({ type: "client", clientId, includeSecret: false }, async (db) => {
-    return db.tenant.findFirst({ where: { clientId } });
+    return db.tenant.findFirst({});
   });
   if (!tenant?.id) {
     return null;
@@ -241,6 +263,9 @@ export async function findPublicClient(clientId: string) {
     title: tenant.name,
     description: tenant.description ?? "",
     imageUrl: tenant.logoUrl,
-    clientId: tenant.clientId ?? clientId,
+    clientId,
+    mobile: tenant.mobileClientId === clientId,
+    iosLoginMode: tenant.mobileClientId === clientId || Boolean(tenant.iosLoginMode),
+    hideSocialLogin: Boolean(tenant.hideSocialLogin),
   };
 }

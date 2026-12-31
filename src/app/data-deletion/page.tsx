@@ -51,11 +51,13 @@ async function DataDeletionScreen({
             <h2>What is deleted</h2>
             <ul>
               <li>Your name, email address, username, profile image, and password.</li>
-              <li>Facebook, Instagram, and other provider connections, including stored tokens.</li>
+              <li>Passkeys, authenticator setup, and Apple, Facebook, and other provider connections. Sign in with Apple access is revoked.</li>
+              <li>Child accounts that belong to you.</li>
               <li>Portal sessions and application sessions.</li>
-              <li>An application where you are the only member, including its client and settings.</li>
+              <li>An application where you are the only member, including its client, settings, and stored images.</li>
             </ul>
             <p>An application with other members stays. Your membership on that application is removed.</p>
+            <p>Applications you used are notified so they can delete their own data. To leave only one application, open <Link href="/account">your account</Link>.</p>
           </section>
           <section className="flex flex-col gap-3">
             <h2>Delete from Facebook</h2>
@@ -75,28 +77,12 @@ async function DataDeletionScreen({
               </p>
             ) : null}
             {session ? (
-              <form method="post" action="/data-deletion/callback" className="flex flex-col gap-4">
-                <input type="hidden" name="response" value="redirect" />
-                <div className="flex items-start gap-3">
-                  <input
-                    id="confirm-delete"
-                    name="confirm"
-                    type="checkbox"
-                    value="yes"
-                    required
-                    className="mt-1 size-4 accent-foreground"
-                  />
-                  <label htmlFor="confirm-delete" className="leading-6">
-                    Delete my information for {session.email}. This cannot be undone.
-                  </label>
-                </div>
-                <Button type="submit" variant="destructive" className="w-fit">
-                  Delete my information
-                </Button>
-              </form>
+              <Button asChild variant="destructive" className="w-fit">
+                <Link href="/account/delete">Review and delete my account</Link>
+              </Button>
             ) : (
               <p>
-                <Link href="/sign-in">Sign in</Link> with the identity you want to delete, then return to this page.
+                <Link href="/account/delete">Sign in</Link> with the identity you want to delete.
               </p>
             )}
           </section>

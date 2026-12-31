@@ -5,7 +5,13 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { accountImageSrc } from "@/lib/account-image";
 import { authPageHref } from "@/lib/auth-flow";
+import { authorizePath, readAuthorizeFields, sharedClaims } from "@/lib/authorize-params";
+import { SOCIAL_PROVIDERS } from "@/lib/auth-providers";
 import { getAuth } from "@/server/auth/auth";
+import { readSessionAuth } from "@/server/auth/session-store";
+import { reauthenticationNeeded } from "@/server/oauth/oauth-service";
+import { reauthSatisfied, withReauthMarker } from "@/server/oauth/reauth";
+import { AuthorizeForm } from "@/components/auth/authorize-form";
 import { validateAuthorizeRequest } from "@/server/oauth/oauth-rules";
 import { findPublicClient } from "@/server/oauth/oauth-repository";
 import { AuthorizeSessionActions } from "@/components/auth/authorize-session-actions";
@@ -23,16 +29,8 @@ async function AuthorizeGate({
 }) {
   await connection();
   const params = await searchParams;
-  const fields = {
-    responseType: first(params.response_type) ?? "",
-    clientId: first(params.client_id) ?? "",
-    redirectUri: first(params.redirect_uri) ?? "",
-    codeChallenge: first(params.code_challenge) ?? "",
-    codeChallengeMethod: first(params.code_challenge_method) ?? "",
-    state: first(params.state) ?? "",
-    scope: first(params.scope) ?? "",
-    nonce: first(params.nonce) ?? "",
-  };
+  const fields = readAuthorizeFields((name) => first(params[name]));
+  const reauth = first(params.reauth) ?? null;
   const validated = validateAuthorizeRequest(fields);
   if (!validated.ok) {
     return (
@@ -72,49 +70,97 @@ async function AuthorizeGate({
     );
   }
 
-  const returnTo = `/oauth/authorize?${new URLSearchParams({
-    response_type: fields.responseType,
-    client_id: fields.clientId,
-    redirect_uri: fields.redirectUri,
-    code_challenge: fields.codeChallenge,
-    code_challenge_method: fields.codeChallengeMethod,
-    state: fields.state,
-    scope: fields.scope,
-    ...(fields.nonce ? { nonce: fields.nonce } : {}),
-  }).toString()}`;
+  const returnTo = authorizePath(fields);
+  const secret = process.env.BETTER_AUTH_SECRET ?? "";
+  const request = validated.value;
+  const freshReturn = withReauthMarker(returnTo, request.state, secret);
   const session = await current.api.getSession({ headers: await headers() });
   if (!session) {
-    redirect(authPageHref("/sign-in", fields.clientId, returnTo));
+    redirect(authPageHref(request.prompt === "create" ? "/sign-up" : "/sign-in", fields.clientId, freshReturn));
+  }
+  const auth = await readSessionAuth(session.session.id, session.user.id);
+  const justSignedIn = reauthSatisfied(reauth, request.state, auth?.authTime ?? null, secret);
+  const needed = reauthenticationNeeded(request, auth ?? {}, new Date(), "start");
+  const socialBlocked = account.hideSocialLogin && SOCIAL_PROVIDERS.some((item) => item.authenticator === auth?.authenticator);
+  if (socialBlocked || (needed && !justSignedIn)) {
+    redirect(authPageHref("/sign-in", fields.clientId, freshReturn));
   }
 
   const imageSrc = accountImageSrc(account.imageUrl, account.id);
+  const signInHref = authPageHref("/sign-in", fields.clientId, freshReturn);
+  const cancel = (
+    <AuthorizeForm fields={fields} action="cancel">
+      <Button type="submit" variant="outline" className={authSubmitClass}>
+        Cancel
+      </Button>
+    </AuthorizeForm>
+  );
+
+  if (needed === "mfa") {
+    return (
+      <AuthScreen>
+        <AuthCard
+          imageUrl={imageSrc}
+          heading="A stronger sign-in is needed"
+          summary={`${account.title} requires a passkey, or a password with a second step.`}
+        >
+          <Button asChild className={authSubmitClass}>
+            <Link href={`/account/security?return_to=${encodeURIComponent(freshReturn)}`}>Set up a passkey or second step</Link>
+          </Button>
+          <Button asChild variant="outline" className={authSubmitClass}>
+            <Link href={signInHref}>Sign in another way</Link>
+          </Button>
+          {cancel}
+        </AuthCard>
+      </AuthScreen>
+    );
+  }
+
+  if (first(params.denied) === "relay") {
+    const linkPath = `/account/providers?link=apple&return_to=${encodeURIComponent(freshReturn)}`;
+    return (
+      <AuthScreen>
+        <AuthCard
+          imageUrl={imageSrc}
+          heading="Use your approved email"
+          summary={`${account.title} only admits approved email addresses, and Apple hid yours. Sign in with your approved email, then connect Apple to that account.`}
+        >
+          <form method="post" action="/account/release-apple">
+            <input type="hidden" name="next" value={authPageHref("/sign-in", fields.clientId, linkPath)} />
+            <Button type="submit" className={authSubmitClass}>
+              Sign in with my approved email
+            </Button>
+          </form>
+          {cancel}
+        </AuthCard>
+      </AuthScreen>
+    );
+  }
+
+  const shared = sharedClaims(request.scope, account.mobile);
 
   return (
     <AuthScreen>
       <AuthCard
         imageUrl={imageSrc}
         heading={`Continue to ${account.title}`}
-        summary={account.description || "This application will receive your name, email, and the sign-in method you used."}
-        footer={
-          <AuthorizeSessionActions
-            email={session.user.email}
-            signInHref={authPageHref("/sign-in", fields.clientId, returnTo)}
-          />
-        }
+        summary={account.description || "Review what this application will receive."}
+        footer={<AuthorizeSessionActions email={session.user.email} signInHref={signInHref} />}
       >
-        <form method="post" action="/oauth/approve" className="flex flex-col gap-4">
-          <input type="hidden" name="response_type" value={fields.responseType} />
-          <input type="hidden" name="client_id" value={fields.clientId} />
-          <input type="hidden" name="redirect_uri" value={fields.redirectUri} />
-          <input type="hidden" name="code_challenge" value={fields.codeChallenge} />
-          <input type="hidden" name="code_challenge_method" value={fields.codeChallengeMethod} />
-          <input type="hidden" name="state" value={fields.state} />
-          <input type="hidden" name="scope" value={fields.scope} />
-          {fields.nonce ? <input type="hidden" name="nonce" value={fields.nonce} /> : null}
+        <div className="rounded-xl border border-border px-4 py-3 text-sm">
+          <p className="font-medium">{account.title} will receive:</p>
+          <ul className="mt-1 list-disc pl-5 text-muted-foreground">
+            {shared.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+        <AuthorizeForm fields={fields} reauth={reauth} className="flex flex-col gap-4">
           <Button type="submit" className={authSubmitClass}>
             Continue
           </Button>
-        </form>
+        </AuthorizeForm>
+        {cancel}
         <p className="text-center text-sm text-muted-foreground">
           {account.title} gets its own session. Your other applications stay signed in as they are.
         </p>

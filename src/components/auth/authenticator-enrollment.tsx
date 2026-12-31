@@ -2,11 +2,28 @@
 
 import { useState } from "react";
 import { QrCode } from "@/components/auth/qr-code";
+import { CopyButton } from "@/components/copy-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authenticatorSecret } from "@/lib/two-factor";
 import { authControlClass, authSubmitClass } from "@/components/auth/auth-screen";
+
+export function BackupCodes({ codes }: { codes: string[] }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-muted-foreground">Save these backup codes now. They will not be shown again.</p>
+      <ul className="grid grid-cols-2 gap-1 font-mono text-sm">
+        {codes.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+      <div>
+        <CopyButton value={codes.join("\n")} label="backup codes" />
+      </div>
+    </div>
+  );
+}
 
 export function AuthenticatorEnrollment({
   totpURI,
@@ -43,22 +60,21 @@ export function AuthenticatorEnrollment({
         Scan this code with your authenticator app, then enter the 6-digit code it shows.
       </p>
       <QrCode value={totpURI} />
-      {secret ? (
-        <p className="text-sm break-all">
-          <span className="text-muted-foreground">Manual entry: </span>
-          <span className="font-mono">{secret}</span>
-        </p>
+      {totpURI.startsWith("otpauth://") ? (
+        <Button asChild variant="outline" className={authSubmitClass}>
+          <a href={totpURI}>Open authenticator app</a>
+        </Button>
       ) : null}
-      {backupCodes.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">Save these backup codes now. They will not be shown again.</p>
-          <ul className="grid grid-cols-2 gap-1 font-mono text-sm">
-            {backupCodes.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+      {secret ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="min-w-0 flex-1 text-sm break-all">
+            <span className="text-muted-foreground">Manual entry: </span>
+            <span className="font-mono">{secret}</span>
+          </p>
+          <CopyButton value={secret} label="setup key" />
         </div>
       ) : null}
+      {backupCodes.length > 0 ? <BackupCodes codes={backupCodes} /> : null}
       <div className="flex flex-col gap-2">
         <Label htmlFor="authenticator-setup-code">Authenticator code</Label>
         <Input

@@ -1,6 +1,7 @@
 import { oauthError, oauthJson, oauthUnavailable, readTokenParams } from "@/server/oauth/http";
 import { parseTokenRequest } from "@/server/oauth/oauth-rules";
 import { getOauthService } from "@/server/oauth/runtime";
+import { runPrivacyTasksSoon } from "@/server/privacy/task-runtime";
 
 export async function POST(request: Request) {
   const service = getOauthService();
@@ -18,5 +19,6 @@ export async function POST(request: Request) {
   if (!result.ok) {
     return oauthError(result.error, result.description, result.status);
   }
+  runPrivacyTasksSoon();
   return oauthJson(result.token);
 }
